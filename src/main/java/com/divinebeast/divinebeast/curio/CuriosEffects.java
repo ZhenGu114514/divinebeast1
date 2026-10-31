@@ -313,8 +313,9 @@ public final class CuriosEffects {
             unlockAttribute(player, ARMOR_LOCK);
         }
 
-        // 已存在存在时刻（诅咒）：有药水效果时每秒扣 50% 剩余生命（至少 1 点）；剩余生命 <2 时不触发
-        if (curseActive(player, CURSE_DRAIN) && player.getHealth() >= 2.0F
+        // 已存在存在时刻（诅咒）：有药水效果时每秒扣 50% 剩余生命（至少 1 点）；
+        // 1.7.20 起阈值由"剩余生命 ≥2"改为"剩余生命 ≥10"才触发。
+        if (curseActive(player, CURSE_DRAIN) && player.getHealth() >= 10.0F
                 && player.tickCount % 20 == 0 && !player.getActiveEffects().isEmpty()) {
             float amount = Math.max(1.0F, (float) Math.ceil(player.getHealth() * 0.5F));
             player.hurt(player.damageSources().magic(), amount);

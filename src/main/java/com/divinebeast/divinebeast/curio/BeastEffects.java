@@ -358,9 +358,10 @@ public final class BeastEffects {
     // ---------------------------------------------------------------
 
     private static void tickSelfStage(Player player, long now) {
-        // 饱食度消除：直接没有饱食度（不触发饥饿与恢复）
+        // 饱食度「永远为满」（1.7.20 改：原为"饱食度消除 / 直接没有饱食度"）：
+        // 每 tick 把饥饿值与饱和度都顶到满，因此自·我形态下既不会饿、食物条也不会掉。
         player.getFoodData().setFoodLevel(20);
-        player.getFoodData().setSaturation(5.0F);
+        player.getFoodData().setSaturation(20.0F);
 
         int layers = Math.min(SELF_LAYER_MAX, selfLayers(player));
         double bonus = 1.0D + layers * 0.1D;
@@ -599,7 +600,9 @@ public final class BeastEffects {
                 || AscensionEffects.effectsDisabled(player)) {
             return;
         }
-        if (curseActive(player, 2) && player.getMaxHealth() >= 10.0F) {
+        // 生命诅咒（1.7.20：生命上限与「当前生命」都要 ≥10 才触发）
+        if (curseActive(player, 2) && player.getMaxHealth() >= 10.0F
+                && player.getHealth() >= 10.0F) {
             float amount = event.getAmount();
             event.setCanceled(true);
             player.hurt(player.damageSources().magic(), amount); // 生命诅咒（生命上限≥10 时）：治疗反噬

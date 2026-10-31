@@ -103,12 +103,14 @@ public final class HeTrueEffects {
      */
     private static final double MIGHT_DAMAGE = Double.MAX_VALUE;
     /**
-     * 神行移速倍率（MULTIPLY_TOTAL 增量）。1.0 = +100%，即移速 ×2，
-     * 与原版「速度 V」等价（药水每级 +20%，V 级 = amp4 = +100%）。
+     * 神行移速倍率（MULTIPLY_TOTAL 增量）。9.0 = +900%，即移速 <b>×10</b>。
+     *
+     * <p>1.7.20 按需求改为「极高」：原先为 1.0（= +100%，约等于原版「速度 V」的 ×2）。
+     * 行走 / 飞行 / 游动三条读的都是这里（飞行还配合下面的 {@link #STRIDE_FLY_BOOST}）。
      */
-    private static final double STRIDE_SPEED_MULTIPLIER = 1.0D;
-    /** 神行 X 开关开启时，飞行能力速度放大系数（相对玩家原 flyingSpeed）：×2 ≈ 速度 V */
-    private static final double STRIDE_FLY_BOOST = 2.0D;
+    private static final double STRIDE_SPEED_MULTIPLIER = 9.0D;
+    /** 神行 X 开关开启时，飞行能力速度放大系数（相对玩家原 flyingSpeed）：×10，与行走同倍率 */
+    private static final double STRIDE_FLY_BOOST = 10.0D;
     /** 记录每个玩家原始的 Abilities#flyingSpeed，用于 X 关闭/脱离形态时还原 */
     private static final java.util.Map<java.util.UUID, Float> STRIDE_ORIG_FLY = new java.util.HashMap<>();
     /** 太初：玩家 → [自然秒 id, 该秒已累计伤害]，每秒最多 1 点 */
@@ -169,9 +171,13 @@ public final class HeTrueEffects {
         MinecraftForge.EVENT_BUS.addListener(HeTrueEffects::onTeleportCommand);
         // 记录指令发起者（用于区分"自己传送"与"别人传送我"）
         MinecraftForge.EVENT_BUS.addListener(HeTrueEffects::onCommand);
-        // 造化（复制）已移除 → 挖掘/击杀掉落 ×10
+        // 「97 万有」：击杀掉落 ×10 / 挖掘经验 ×10（受配置 htrue_magnet_loot 控制，默认关）
         MinecraftForge.EVENT_BUS.addListener(HeTrueEffects::onLivingDrops);
         MinecraftForge.EVENT_BUS.addListener(HeTrueEffects::onBlockBreak);
+        // 「93 天道」：自身消耗 / 放置物品时，每消耗 1 个立刻获得 64 个同样的物品
+        MinecraftForge.EVENT_BUS.addListener(HeTrueEffects::onUseItemStart);
+        MinecraftForge.EVENT_BUS.addListener(HeTrueEffects::onUseItemFinish);
+        MinecraftForge.EVENT_BUS.addListener(HeTrueEffects::onBlockPlaced);
     }
 
     private static boolean wearing(Player player) {
@@ -322,8 +328,8 @@ public final class HeTrueEffects {
                 }
             }
         }
-        // ---- 15 磁界：拉近物品与经验（每 10 tick）----
-        if (player.tickCount % 10 == 0) {
+        // ---- 15 磁界：拉近物品与经验（每 10 tick；需配置 htrue_magnet_items 打开，默认关）----
+        if (player.tickCount % 10 == 0 && magnetItemsEnabled()) {
             AABB box = AABB.ofSize(player.position(), MAGNET_RADIUS, MAGNET_RADIUS, MAGNET_RADIUS);
             for (ItemEntity item : player.level().getEntitiesOfClass(ItemEntity.class, box)) {
                 item.setPickUpDelay(0);
@@ -445,8 +451,8 @@ public final class HeTrueEffects {
     /**
      * 神行移速开关对「飞行能力」的同步：1.20.1 玩家创造式飞行水平速度由
      * {@code Abilities#flyingSpeed} 提供（generic.flying_speed 属性对玩家无效），
-     * 因此 X 开时把能力值放大 STRIDE_FLY_BOOST 倍（= ×2，与行走的「速度 V」倍率一致，
-     * 原先为 ×25，过快故下调），关时还原为原始值，并用 onUpdateAbilities 同步客户端。
+     * 因此 X 开时把能力值放大 {@link #STRIDE_FLY_BOOST} 倍（1.7.20 起 = ×10，与行走同倍率；
+     * 更早的版本曾为 ×25 / ×2），关时还原为原始值，并用 onUpdateAbilities 同步客户端。
      * 仅在值变化时发送。
      */
     private static void applyStrideAbilities(Player player, boolean on) {
@@ -1057,8 +1063,26 @@ public final class HeTrueEffects {
     }
 
     // ==================================================================
-    // 造化（复制）已移除 → 挖掘/击杀掉落 ×10
+    // 「97 万有」：击杀掉落 / 挖掘经验 ×10（受配置 htrue_magnet_loot 控制，默认关）
     // ==================================================================
+
+    /** 配置读取：97 万有（默认关；配置尚未加载等异常情况一律按"关闭"处理）。 */
+    private static boolean lootBonusEnabled() {
+        try {
+            return com.divinebeast.divinebeast.DivineBeastConfig.HTRUE_MAGNET_LOOT.get();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** 配置读取：15 磁界（默认关；配置尚未加载等异常情况一律按"关闭"处理）。 */
+    private static boolean magnetItemsEnabled() {
+        try {
+            return com.divinebeast.divinebeast.DivineBeastConfig.HTRUE_MAGNET_ITEMS.get();
+        } catch (Throwable t) {
+            return false;
+        }
+    }
 
     /** 击杀掉落 ×10：真者祂击杀任意生物时，掉落的物品数量乘以 10。 */
     private static void onLivingDrops(net.minecraftforge.event.entity.living.LivingDropsEvent event) {
@@ -1066,7 +1090,7 @@ public final class HeTrueEffects {
             return;
         }
         Player killer = killerPlayer(event.getSource());
-        if (killer == null || !wearing(killer)) {
+        if (killer == null || !wearing(killer) || !lootBonusEnabled()) {
             return;
         }
         for (net.minecraft.world.entity.item.ItemEntity item : event.getDrops()) {
@@ -1083,13 +1107,84 @@ public final class HeTrueEffects {
         if (event.getPlayer() == null) {
             return;
         }
-        if (event.getPlayer().level().isClientSide || !wearing(event.getPlayer())) {
+        if (event.getPlayer().level().isClientSide || !wearing(event.getPlayer())
+                || !lootBonusEnabled()) {
             return;
         }
         int exp = event.getExpToDrop();
         if (exp > 0) {
             event.setExpToDrop(exp * 10);
         }
+    }
+
+    // ==================================================================
+    // 「93 天道」：自身消耗 / 放置物品时，每消耗 1 个立刻获得 64 个
+    // ==================================================================
+
+    /** 正在"被完成使用"的物品：吃掉最后一份时 Finish 拿到的是空栈，所以要在 Start 时记下来。 */
+    private static final java.util.Map<java.util.UUID, ItemStack> USE_PENDING = new java.util.HashMap<>();
+
+    /** 93 天道：记录即将被消耗的物品（吃食物 / 喝药水等）。 */
+    private static void onUseItemStart(
+            net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Start event) {
+        if (event.getEntity().level().isClientSide
+                || !(event.getEntity() instanceof Player player) || !wearing(player)) {
+            return;
+        }
+        ItemStack stack = event.getItem();
+        if (stack.isEmpty() || !isConsumable(stack, player)) {
+            USE_PENDING.remove(player.getUUID());
+            return;
+        }
+        USE_PENDING.put(player.getUUID(), stack.copy());
+    }
+
+    /** 93 天道：完成一次"消耗"（吃东西 / 喝药水）→ 每消耗 1 个获得 64 个同样的物品。 */
+    private static void onUseItemFinish(
+            net.minecraftforge.event.entity.living.LivingEntityUseItemEvent.Finish event) {
+        if (event.getEntity().level().isClientSide
+                || !(event.getEntity() instanceof Player player) || !wearing(player)) {
+            return;
+        }
+        ItemStack consumed = USE_PENDING.remove(player.getUUID());
+        if (consumed == null || consumed.isEmpty()) {
+            ItemStack after = event.getItem();
+            if (after.isEmpty() || !isConsumable(after, player)) {
+                return;
+            }
+            consumed = after;
+        }
+        refundConsumed(player, consumed);
+    }
+
+    /** 93 天道：放置方块 → 每放置 1 个获得 64 个同样的方块。 */
+    private static void onBlockPlaced(net.minecraftforge.event.level.BlockEvent.EntityPlaceEvent event) {
+        if (event.getLevel().isClientSide()
+                || !(event.getEntity() instanceof Player player) || !wearing(player)) {
+            return;
+        }
+        net.minecraft.world.item.Item item = event.getPlacedBlock().getBlock().asItem();
+        if (item == net.minecraft.world.item.Items.AIR) {
+            return;   // 空气 / 无对应物品的方块不发放
+        }
+        refundConsumed(player, new ItemStack(item));
+    }
+
+    /** 「消耗 1 个 → 获得 64 个」的发放（背包放不下就掉在脚下，不会凭空消失）。 */
+    private static void refundConsumed(Player player, ItemStack consumed) {
+        ItemStack reward = consumed.copy();
+        reward.setCount(64);
+        if (!player.getInventory().add(reward)) {
+            player.drop(reward, false);
+        }
+    }
+
+    /** 这次"使用"是否属于会被消耗掉的东西（食物 / 药水 / 牛奶 / 蜂蜜瓶）。 */
+    private static boolean isConsumable(ItemStack stack, Player player) {
+        return stack.getFoodProperties(player) != null
+                || stack.is(net.minecraft.world.item.Items.POTION)
+                || stack.is(net.minecraft.world.item.Items.MILK_BUCKET)
+                || stack.is(net.minecraft.world.item.Items.HONEY_BOTTLE);
     }
 
     /** 从伤害来源取回击杀玩家；无则返回 null。 */
