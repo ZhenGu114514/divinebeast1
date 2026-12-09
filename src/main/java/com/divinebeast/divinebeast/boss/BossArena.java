@@ -94,23 +94,33 @@ public final class BossArena {
     private static final int ABSORB_MIN_TICKS = 600;
     /** 吸收时每 tick 最多检查多少个格子（防止一 tick 扫完整个场地） */
     private static final int ABSORB_EXAMINE_PER_TICK = 20000;
-    /** 每 tick 最多打出的粒子束数量（每束对应一个消失的方块，超出只记录不画） */
+    /** 每 tick 最多打出的倾斜光束数量 */
     private static final int BEAM_MAX_PER_TICK = 8;
-    /** 悬浮方块数量上限（5 个完整圆环约需 1964 块） */
-    private static final int ORBIT_CAP = 2000;
-    /** 固定 5 个环（满足"至少 5 环"），半径在 25~100 之间均匀分布 */
-    private static final int ORBIT_RINGS = 5;
+    /** 每根光束最多画多少个粒子（控制包量） */
+    private static final int BEAM_POINTS = 40;
+    /** 光束粒子消失后，方块才出现在圆环上（延迟 tick） */
+    private static final int RING_ARRIVE_DELAY = 10;
+    /** 每 tick 最多有多少块方块抵达圆环 */
+    private static final int RING_ARRIVE_PER_TICK = 48;
+    /** 悬浮方块上限（现在是真实方块，可以放很多） */
+    private static final int ORBIT_CAP = 12000;
+    /** 初始 5 个环（满足"至少 5 环"） */
+    private static final int ORBIT_INITIAL_RINGS = 5;
     private static final double ORBIT_MIN_RADIUS = 25.0D;
     private static final double ORBIT_MAX_RADIUS = 100.0D;
+    /** 方块太多时最多长到多少个环、最外扩到多少格 */
+    private static final int ORBIT_MAX_RINGS = 14;
+    private static final double ORBIT_MAX_RADIUS_LIMIT = 260.0D;
     /** 每个环整体高度的上下抖动幅度（格） */
     private static final double ORBIT_HEIGHT_JITTER = 6.0D;
+    /** 每个环的方块厚度：沿环法线方向叠几层 */
+    private static final int ORBIT_THICKNESS = 2;
+    /** 最外环的倾斜角（度）：内环按半径比例从 0 过渡到它 */
+    private static final double ORBIT_MAX_TILT = 28.0D;
     /** 「无中生有」：每吸收 1 块，就在环上补足这么多块（全部复制同一个方块，保持与吸上来的完全一致） */
     private static final int ORBIT_MULTIPLIER = 20;
     /** 开场最少造这么多块，保证 5 个环都成形 */
     private static final int ORBIT_BASE_FILL = 400;
-    /** FallingBlockEntity 约 600 tick 会自行消失：提前在 500 tick 时原地重建 */
-    private static final int ORBIT_REFRESH_AGE = 500;
-    private static final int ORBIT_REFRESH_PER_TICK = 24;
     /** 场地厚度（5 格） */
     private static final int FLOOR_DEPTH = 5;
 
@@ -436,12 +446,15 @@ public final class BossArena {
                         summon.stage = STAGE_POUR;
                         summon.timer = 0;
                         LOGGER.info("[divinebeast] {} 吸收完成（圆环 {} 块 / {} 环），开始浇注台面",
-                                level.dimension().location(), summon.orbiters.size(), summon.ringCount);
+                                level.dimension().location(), summon.orbitCells.size(),
+                                summon.ringRadii.size());
                     }
                 }
                 case STAGE_POUR -> {
                     emitCircle(level, data, summon.timer);
                     boolean poured = pourTick(level, kind, data, summon);
+                    // 还有方块在路上就继续让它们抵达圆环
+                    arriveRingBlocks(level, data, summon, kind);
                     updateOrbit(level, data, summon, true);
                     summon.timer++;
                     summon.clock++;
@@ -496,7 +509,7 @@ public final class BossArena {
         } catch (Throwable t) {
             summon.failures++;
             LOGGER.error("[divinebeast] 召唤仪式异常（第 {} 次，改用快速建造兜底）", summon.failures, t);
-            discardOrbiters(summon);
+            discardOrbiters(level, data, summon);
             if (summon.failures >= 3) {
                 LOGGER.error("[divinebeast] 召唤仪式连续失败，放弃演出并结束仪式");
                 data.setPhase(PHASE_DONE);
@@ -558,32 +571,47 @@ public final class BossArena {
     }
 
     /**
-     * 吸收阶段开始：清掉上一次仪式可能遗留的悬浮方块（例如中途重启服务器留下的），
-     * 并先"造"一批方块把圆环填起来 —— 这样即使场地上一块都吸不到，也至少有 5 个环。
+     * 吸收阶段开始：把上一次仪式可能留在空中的圆环方块清掉（按几何位置精确回收，
+     * 不依赖任何实体），再先"造"一批方块把圆环摆起来 —— 这样即使场地上一块都吸不到，
+     * 也至少有 5 个环。
      */
     private static void beginAbsorb(ServerLevel level, DivineBoss.Kind kind, BossArenaData data,
                                     Summon summon) {
-        net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(
-                data.siteX() - RADIUS, 0.0D, data.siteZ() - RADIUS,
-                data.siteX() + RADIUS, level.getMaxBuildHeight(), data.siteZ() + RADIUS);
-        for (net.minecraft.world.entity.item.FallingBlockEntity old
-                : level.getEntitiesOfClass(net.minecraft.world.entity.item.FallingBlockEntity.class, box)) {
-            old.discard();
-        }
-        summon.orbiters.clear();
-        summon.orbitStates.clear();
-        summon.orbitRings.clear();
-        summon.orbitAngles.clear();
-        summon.orbitBorn.clear();
-        java.util.Arrays.fill(summon.orbitUsed, 0);
-        java.util.Arrays.fill(summon.orbitSlots, 0);
+        // 先确定台面高度：圆环高度取"法阵与场地正中间"，高度不知道就会算错位置
+        prepareJob(level, data, summon);
+        clearRings(level, data, summon);
+        summon.orbitCells.clear();
+        summon.usableCells.clear();
+        summon.pendingRing.clear();
+        resetRings(summon);
         Block[] palette = paletteFor(kind);
         for (int i = 0; i < ORBIT_BASE_FILL; i++) {
-            spawnOrbiter(level, data, summon,
+            spawnOrbiter(level, data, summon, kind,
                     palette[level.random.nextInt(palette.length)].defaultBlockState());
         }
-        LOGGER.info("[divinebeast] {} 法阵开始吸收场地（至少 {} tick，开场先造 {} 块填充 {} 个环）",
-                level.dimension().location(), ABSORB_MIN_TICKS, ORBIT_BASE_FILL, summon.ringCount);
+        LOGGER.info("[divinebeast] {} 法阵开始吸收场地（至少 {} tick，开场先摆 {} 块方块组成 {} 个环）",
+                level.dimension().location(), ABSORB_MIN_TICKS, ORBIT_BASE_FILL,
+                summon.ringRadii.size());
+    }
+
+    /** 按几何位置把圆环上的所有方块回收成空气（环是真实方块，不依赖实体）。 */
+    private static void clearRings(ServerLevel level, BossArenaData data, Summon summon) {
+        if (summon.ringRadii.isEmpty()) {
+            resetRings(summon);
+        }
+        for (int ring = 0; ring < summon.ringRadii.size(); ring++) {
+            double radius = summon.ringRadii.get(ring);
+            int slots = Math.max(12, (int) Math.round(Math.PI * 2.0D * radius));
+            for (int slot = 0; slot < slots; slot++) {
+                for (int layer = 0; layer < ORBIT_THICKNESS; layer++) {
+                    double[] pos = orbitPosition(summon, data, ring, slot, layer);
+                    BlockPos target = BlockPos.containing(pos[0], pos[1], pos[2]);
+                    if (!level.getBlockState(target).isAir()) {
+                        level.setBlock(target, Blocks.AIR.defaultBlockState(), 2);
+                    }
+                }
+            }
+        }
     }
 
     /** 光柱开始：所有在该维度的玩家屏幕抖动 10 秒。 */
@@ -675,17 +703,24 @@ public final class BossArena {
         int rate = 1 + summon.timer / 10;
         int cleared = 0;
         int examined = 0;
+        int beams = 0;
         while (cleared < rate && examined < ABSORB_EXAMINE_PER_TICK
                 && job.clearCursor < job.columnsX.length) {
             int x = job.columnsX[job.clearCursor];
             int z = job.columnsZ[job.clearCursor];
-            BlockPos pos = new BlockPos(x, job.clearY, z);
+            int blockY = job.clearY;
+            BlockPos pos = new BlockPos(x, blockY, z);
             BlockState state = level.getBlockState(pos);
             if (!state.isAir()) {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
-                // 流体（水/岩浆）只清掉、不参与悬浮，避免生成奇怪的掉落实体
+                // 每吸收一块：从法阵中心打出一道【倾斜光束】，终点就落在这块方块上
+                if (beams < BEAM_MAX_PER_TICK) {
+                    emitBeam(level, data, x + 0.5D, blockY + 0.5D, z + 0.5D);
+                    beams++;
+                }
+                // 流体（水/岩浆）只清掉、不参与
                 if (state.getFluidState().isEmpty()) {
-                    spawnOrbiters(level, data, summon, kind, state);
+                    queueRingBlocks(summon, state);
                 }
                 cleared++;
             }
@@ -696,53 +731,92 @@ public final class BossArena {
                 job.clearY = maxY;
             }
         }
-        emitBeams(level, data, cleared);
+        // 光束散掉之后，方块一块块出现在圆环上（随机分布到各个环）
+        arriveRingBlocks(level, data, summon, kind);
         return job.clearCursor >= job.columnsX.length;
     }
 
-    /** 从法阵中心向下打粒子束（每消掉一块对应一束；限流，越到后面越密）。 */
-    private static void emitBeams(ServerLevel level, BossArenaData data, int cleared) {
-        int beams = Math.min(cleared, BEAM_MAX_PER_TICK);
-        if (beams <= 0) {
-            return;
-        }
+    /**
+     * 从法阵中心打出一道<b>倾斜光束</b>，终点就是被吸收的那块方块 ——
+     * 所以光束不再垂直往下，而是带着倾斜角扎到目标上。
+     */
+    private static void emitBeam(ServerLevel level, BossArenaData data,
+                                 double tx, double ty, double tz) {
         double cx = data.siteX() + 0.5D;
         double cz = data.siteZ() + 0.5D;
-        double top = circleY(data);
-        for (int i = 0; i < beams; i++) {
-            double length = 40.0D + level.random.nextDouble() * 120.0D;
-            ParticleOptions particle = i % 2 == 0
-                    ? ParticleTypes.END_ROD : ParticleTypes.ELECTRIC_SPARK;
-            for (double d = 0.0D; d < length; d += 4.0D) {
-                emitAt(level, particle, cx, top - d, cz);
-            }
+        double cy = circleY(data);
+        double dx = tx - cx;
+        double dy = ty - cy;
+        double dz = tz - cz;
+        double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (length < 1.0E-4D) {
+            return;
         }
+        int points = Math.min(BEAM_POINTS, Math.max(4, (int) (length / 2.0D)));
+        for (int i = 0; i <= points; i++) {
+            double t = i / (double) points;
+            emitAt(level, ParticleTypes.END_ROD, cx + dx * t, cy + dy * t, cz + dz * t);
+        }
+        // 终点收束：粒子在这块方块的位置聚一下，随即方块被吸收、粒子散去
+        emitAt(level, ParticleTypes.ELECTRIC_SPARK, tx, ty, tz);
     }
 
-    /**
-     * 「无中生有」：每吸收 1 块方块，就在圆环上补足 {@link #ORBIT_MULTIPLIER} 块 ——
-     * 所有副本都与吸上来的方块<b>完全相同</b>；有重力的方块（沙子 / 砂砾…）换成没有重力的相似方块。
-     */
-    private static void spawnOrbiters(ServerLevel level, BossArenaData data, Summon summon,
-                                      DivineBoss.Kind kind, BlockState state) {
+    /** 把"光束散掉后抵达圆环"的方块排进队列：每吸收 1 块 → {@link #ORBIT_MULTIPLIER} 块，错峰抵达。 */
+    private static void queueRingBlocks(Summon summon, BlockState state) {
+        int free = ORBIT_CAP - summon.orbitCells.size() - summon.pendingRing.size();
+        if (free <= 0) {
+            return;
+        }
         BlockState safe = noGravityVariant(state);
-        for (int copy = 0; copy < ORBIT_MULTIPLIER; copy++) {
-            if (!spawnOrbiter(level, data, summon, safe)) {
-                return;
-            }
+        int copies = Math.min(ORBIT_MULTIPLIER, free);
+        for (int copy = 0; copy < copies; copy++) {
+            summon.pendingRing.add(new PendingRing(safe, summon.clock + RING_ARRIVE_DELAY + copy));
         }
     }
 
-    /** 把一个方块塞进第一个还有空位的圆环；环都满了就返回 false。 */
+    /** 让到期（光束已散）的方块真正出现在圆环上；装不下就先加环 / 往外扩。 */
+    private static void arriveRingBlocks(ServerLevel level, BossArenaData data, Summon summon,
+                                         DivineBoss.Kind kind) {
+        if (summon.pendingRing.isEmpty()) {
+            return;
+        }
+        // 方块比现有环多 → 先往环中间插环，插满了再往外扩
+        ensureRingCapacity(summon, summon.orbitCells.size() + summon.pendingRing.size());
+        int budget = RING_ARRIVE_PER_TICK;
+        while (budget > 0 && !summon.pendingRing.isEmpty()
+                && summon.pendingRing.peekFirst().arriveTick() <= summon.clock) {
+            PendingRing pending = summon.pendingRing.pollFirst();
+            if (!spawnOrbiter(level, data, summon, kind, pending.state())) {
+                return;   // 环满了/放不下
+            }
+            budget--;
+        }
+    }
+
+    /** 把一个方块直接放进一个<b>随机</b>的、还有空位的圆环（真实方块，不用实体）。 */
     private static boolean spawnOrbiter(ServerLevel level, BossArenaData data, Summon summon,
-                                        BlockState state) {
-        if (summon.orbiters.size() >= ORBIT_CAP) {
+                                        DivineBoss.Kind kind, BlockState state) {
+        if (summon.orbitCells.size() >= ORBIT_CAP) {
             return false;
         }
-        initOrbitSlots(summon);
+        int ringCount = summon.ringRadii.size();
+        int freeRings = 0;
+        for (int r = 0; r < ringCount; r++) {
+            if (summon.ringUsed.get(r) < summon.ringSlots.get(r)) {
+                freeRings++;
+            }
+        }
+        if (freeRings <= 0) {
+            return false;
+        }
+        // 随机挑一个还有空位的环：方块会随机分布在各环上，而不是从内层往外一层层填
+        int pick = level.random.nextInt(freeRings);
         int ring = -1;
-        for (int r = 0; r < ORBIT_RINGS; r++) {
-            if (summon.orbitUsed[r] < summon.orbitSlots[r]) {
+        for (int r = 0; r < ringCount; r++) {
+            if (summon.ringUsed.get(r) >= summon.ringSlots.get(r)) {
+                continue;
+            }
+            if (pick-- == 0) {
                 ring = r;
                 break;
             }
@@ -750,42 +824,122 @@ public final class BossArena {
         if (ring < 0) {
             return false;
         }
-        // 角度 = 槽位号 / 槽位总数：一块一格，整圈首尾相连
-        double angle = (summon.orbitUsed[ring] + 0.5D) / summon.orbitSlots[ring]
-                * Math.PI * 2.0D;
-        summon.orbitUsed[ring]++;
-        net.minecraft.world.entity.item.FallingBlockEntity entity;
-        try {
-            entity = net.minecraft.world.entity.item.FallingBlockEntity.fall(level,
-                    BlockPos.containing(data.siteX() + 0.5D, orbitCenterY(data), data.siteZ() + 0.5D),
-                    state);
-        } catch (Throwable t) {
-            return false;
+        int used = summon.ringUsed.get(ring);
+        int slot = used / ORBIT_THICKNESS;
+        int layer = used % ORBIT_THICKNESS;
+        double[] pos = orbitPosition(summon, data, ring, slot, layer);
+        BlockPos target = BlockPos.containing(pos[0], pos[1], pos[2]);
+        if (!level.getBlockState(target).isAir()) {
+            return true;   // 该格已被占用（环之间重叠），跳过
         }
-        entity.setNoGravity(true);
-        entity.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
-        summon.orbiters.add(entity);
-        summon.orbitStates.add(state);
-        summon.orbitRings.add(ring);
-        summon.orbitAngles.add(angle);
-        summon.orbitBorn.add(summon.clock);
+        summon.ringUsed.set(ring, used + 1);
+        level.setBlock(target, state, 2);
+        summon.orbitCells.add(target);
+        if (isUsable(kind, state.getBlock())) {
+            summon.usableCells.add(target);
+        }
         return true;
     }
 
-    /** 每个环的槽位数：按周长一块一格，保证同一环的方块首尾相连。 */
-    private static void initOrbitSlots(Summon summon) {
-        if (summon.orbitSlots[0] > 0) {
-            return;
-        }
-        for (int r = 0; r < ORBIT_RINGS; r++) {
-            summon.orbitSlots[r] = Math.max(12, (int) Math.round(Math.PI * 2.0D * ringRadius(r)));
+    /** 初始化/重置环：恢复成 5 个初始环（25~100 均匀分布）。 */
+    private static void resetRings(Summon summon) {
+        summon.ringRadii.clear();
+        summon.ringUsed.clear();
+        summon.ringSlots.clear();
+        double step = (ORBIT_MAX_RADIUS - ORBIT_MIN_RADIUS) / (ORBIT_INITIAL_RINGS - 1);
+        for (int i = 0; i < ORBIT_INITIAL_RINGS; i++) {
+            insertRingAt(summon, i, ORBIT_MIN_RADIUS + i * step);
         }
     }
 
-    /** 第 ring 个环的半径（25~100 均匀分布）。 */
-    private static double ringRadius(int ring) {
-        double step = (ORBIT_MAX_RADIUS - ORBIT_MIN_RADIUS) / (ORBIT_RINGS - 1);
-        return ORBIT_MIN_RADIUS + ring * step;
+    /** 在 index 处插入一个环（同时补上它的槽位与已用计数）。 */
+    private static void insertRingAt(Summon summon, int index, double radius) {
+        summon.ringRadii.add(index, radius);
+        // 槽位 = 周长 × 厚度：一块一格 → 同一环的方块首尾相连
+        summon.ringSlots.add(index,
+                Math.max(12, (int) Math.round(Math.PI * 2.0D * radius)) * ORBIT_THICKNESS);
+        summon.ringUsed.add(index, 0);
+    }
+
+    /** 所有环的槽位总数。 */
+    private static int totalRingSlots(Summon summon) {
+        int total = 0;
+        for (int slots : summon.ringSlots) {
+            total += slots;
+        }
+        return total;
+    }
+
+    /**
+     * 方块比现有环装得下时：先<b>从最里面一对环的中间开始，在每两个环中间加一个环</b>；
+     * 中间插满了还没放下，就<b>往外扩</b>（外环半径继续加大），直到放得下或达到上限。
+     */
+    private static void ensureRingCapacity(Summon summon, int needed) {
+        int guard = 0;
+        while (totalRingSlots(summon) < needed
+                && summon.ringRadii.size() < ORBIT_MAX_RINGS && guard++ < 64) {
+            if (!insertMidRing(summon)) {
+                extendOutwardRing(summon);
+            }
+        }
+    }
+
+    /** 在"每两个环中间"插一个环，从最内层的一对开始。 */
+    private static boolean insertMidRing(Summon summon) {
+        for (int i = 0; i + 1 < summon.ringRadii.size(); i++) {
+            double a = summon.ringRadii.get(i);
+            double b = summon.ringRadii.get(i + 1);
+            if (b - a < 1.5D) {
+                continue;   // 两环太近，插不下新环
+            }
+            insertRingAt(summon, i + 1, (a + b) / 2.0D);
+            return true;
+        }
+        return false;
+    }
+
+    /** 环中间都插满了还不够：最外环继续往外扩。 */
+    private static void extendOutwardRing(Summon summon) {
+        int n = summon.ringRadii.size();
+        double last = summon.ringRadii.get(n - 1);
+        double gap = n >= 2 ? last - summon.ringRadii.get(n - 2) : 18.75D;
+        if (last + gap > ORBIT_MAX_RADIUS_LIMIT) {
+            gap = Math.max(2.0D, ORBIT_MAX_RADIUS_LIMIT - last);
+        }
+        insertRingAt(summon, n, last + gap);
+    }
+
+    /**
+     * 圆环上某个方块的最终位置：环可以<b>倾斜</b>（内平外斜），
+     * 也可以有<b>厚度</b>（沿环法线叠 {@link #ORBIT_THICKNESS} 层）。
+     */
+    private static double[] orbitPosition(Summon summon, BossArenaData data, int ring, int slot,
+                                          int layer) {
+        double radius = summon.ringRadii.get(ring);
+        int slots = Math.max(12, (int) Math.round(Math.PI * 2.0D * radius));
+        double theta = (slot + 0.5D) / slots * Math.PI * 2.0D;
+        double tiltRatio = Math.max(0.0D, Math.min(1.0D,
+                (radius - ORBIT_MIN_RADIUS) / (ORBIT_MAX_RADIUS - ORBIT_MIN_RADIUS)));
+        double tilt = Math.toRadians(ORBIT_MAX_TILT * tiltRatio);
+        double yaw = Math.toRadians(Math.floorMod(arenaSeed(data) + ring * 77L, 360L));
+        // 先绕 X 轴倾斜，再绕 Y 轴转向
+        double px = Math.cos(theta) * radius;
+        double py = -Math.sin(theta) * radius * Math.sin(tilt);
+        double pz = Math.sin(theta) * radius * Math.cos(tilt);
+        double rx = px * Math.cos(yaw) + pz * Math.sin(yaw);
+        double rz = -px * Math.sin(yaw) + pz * Math.cos(yaw);
+        // 环的法线方向（厚度往这个方向叠）
+        double nx = Math.sin(tilt) * Math.sin(yaw);
+        double ny = Math.cos(tilt);
+        double nz = Math.sin(tilt) * Math.cos(yaw);
+        double offset = layer - (ORBIT_THICKNESS - 1) / 2.0D;
+        // 高度抖动按"半径"计算而不是环号：中途插环时已有环的高度不会跟着变
+        int heightHash = ((int) Math.round(radius) * 7) % 13 - 6;
+        double centerY = orbitCenterY(data) + heightHash / 6.0D * ORBIT_HEIGHT_JITTER;
+        return new double[]{
+                data.siteX() + 0.5D + rx + nx * offset,
+                centerY + py + ny * offset,
+                data.siteZ() + 0.5D + rz + nz * offset};
     }
 
     /** 把有重力的方块换成没有重力的相似方块（沙子 → 砂岩、砂砾 → 圆石…）。 */
@@ -814,68 +968,6 @@ public final class BossArena {
     }
 
     /**
-     * 圆环：固定 {@link #ORBIT_RINGS} 个环，半径在 25~100 之间均匀分布；
-     * 每个环的方块按"周长等分"（一块一格）排列，所以<b>首尾相连</b>；
-     * 相邻环反向旋转，每环高度再各自抖动。顺带刷新存活过久的方块。
-     */
-    private static void updateOrbit(ServerLevel level, BossArenaData data, Summon summon,
-                                    boolean descending) {
-        if (summon.rotationStopped || summon.orbiters.isEmpty()) {
-            return;
-        }
-        double cx = data.siteX() + 0.5D;
-        double cz = data.siteZ() + 0.5D;
-        double centerY = orbitCenterY(data);
-        for (int i = 0; i < summon.orbiters.size(); i++) {
-            net.minecraft.world.entity.item.FallingBlockEntity entity = summon.orbiters.get(i);
-            if (entity == null || entity.isRemoved()) {
-                continue;
-            }
-            int ring = summon.orbitRings.get(i);
-            double radius = ringRadius(ring);
-            double spin = (ring % 2 == 0 ? 1.0D : -1.0D) * (0.02D + ring * 0.002D);
-            double angle = summon.orbitAngles.get(i) + spin * summon.clock;
-            double ringJitter = ((ring * 7) % 13 - 6) / 6.0D * ORBIT_HEIGHT_JITTER;
-            entity.setPos(cx + Math.cos(angle) * radius,
-                    centerY + ringJitter,
-                    cz + Math.sin(angle) * radius);
-            entity.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
-        }
-        refreshOrbiters(level, data, summon);
-    }
-
-    /**
-     * 原版 {@code FallingBlockEntity} 大约 600 tick 会自行消失（这就是"圆环快完成时突然没了"的原因），
-     * 所以每块存活到 {@link #ORBIT_REFRESH_AGE} 时就地重建一个新的，位置 / 角度 / 方块完全不变。
-     */
-    private static void refreshOrbiters(ServerLevel level, BossArenaData data, Summon summon) {
-        int budget = ORBIT_REFRESH_PER_TICK;
-        for (int i = 0; i < summon.orbiters.size() && budget > 0; i++) {
-            if (summon.clock - summon.orbitBorn.get(i) < ORBIT_REFRESH_AGE) {
-                continue;
-            }
-            budget--;
-            net.minecraft.world.entity.item.FallingBlockEntity old = summon.orbiters.get(i);
-            if (old != null && !old.isRemoved()) {
-                old.discard();
-            }
-            BlockState state = summon.orbitStates.get(i);
-            net.minecraft.world.entity.item.FallingBlockEntity fresh = null;
-            try {
-                fresh = net.minecraft.world.entity.item.FallingBlockEntity.fall(level,
-                        BlockPos.containing(data.siteX() + 0.5D, orbitCenterY(data),
-                                data.siteZ() + 0.5D), state);
-                fresh.setNoGravity(true);
-                fresh.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
-            } catch (Throwable t) {
-                fresh = null;
-            }
-            summon.orbiters.set(i, fresh);
-            summon.orbitBorn.set(i, summon.clock);
-        }
-    }
-
-    /**
      * 浇注一 tick：台面按"由中心向外"铺开；每一列优先消耗空中圆环里<b>能用来做场地的方块</b>
      * （调色板里的完整方块），不够就用调色板随机补一块（等效于"合成"）。
      *
@@ -892,7 +984,7 @@ public final class BossArena {
             int x = job.columnsX[job.cursor];
             int z = job.columnsZ[job.cursor];
             job.cursor++;
-            BlockState state = takeOrbiterBlock(kind, summon, job.seed, x, job.y0, z);
+            BlockState state = takeOrbiterBlock(level, kind, summon, job.seed, x, job.y0, z);
             // 场地厚度 5：同一列往下铺 5 层
             for (int layer = 0; layer < FLOOR_DEPTH; layer++) {
                 level.setBlock(new BlockPos(x, job.y0 - layer, z), state, 2);
@@ -903,27 +995,21 @@ public final class BossArena {
         return job.cursor >= job.columnsX.length;
     }
 
-    /** 从空中圆环取一块"能用来做场地"的方块；没有就用调色板随机补一块。 */
-    private static BlockState takeOrbiterBlock(DivineBoss.Kind kind, Summon summon, long seed,
-                                               int x, int y, int z) {
-        for (int i = 0; i < summon.orbiters.size(); i++) {
-            BlockState state = summon.orbitStates.get(i);
-            if (!isUsable(kind, state.getBlock())) {
-                continue;   // 不能用来做场地 → 留在空中
+    /**
+     * 从空中圆环取一块"能用来做场地"的方块：直接把那个真实方块变成空气，
+     * 然后拿它的方块状态去铺地（于是圆环被一块块"拆下来"变成场地）；
+     * 环里没有可用方块时就用调色板随机补一块。
+     */
+    private static BlockState takeOrbiterBlock(ServerLevel level, DivineBoss.Kind kind,
+                                               Summon summon, long seed, int x, int y, int z) {
+        while (!summon.usableCells.isEmpty()) {
+            BlockPos pos = summon.usableCells.poll();
+            BlockState state = level.getBlockState(pos);
+            if (state.isAir()) {
+                continue;
             }
-            net.minecraft.world.entity.item.FallingBlockEntity entity = summon.orbiters.get(i);
-            if (entity != null && !entity.isRemoved()) {
-                entity.discard();
-            }
-            int ring = summon.orbitRings.get(i);
-            if (ring >= 0 && ring < summon.orbitUsed.length && summon.orbitUsed[ring] > 0) {
-                summon.orbitUsed[ring]--;
-            }
-            summon.orbiters.remove(i);
-            summon.orbitStates.remove(i);
-            summon.orbitRings.remove(i);
-            summon.orbitAngles.remove(i);
-            summon.orbitBorn.remove(i);
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+            summon.orbitCells.remove(pos);
             return state;
         }
         return pickBlock(kind, seed, x, y, z);
@@ -956,19 +1042,17 @@ public final class BossArena {
         };
     }
 
-    /** 收掉所有悬空方块（异常兜底用；正常结束时多余的方块会留在空中）。 */
-    private static void discardOrbiters(Summon summon) {
-        for (net.minecraft.world.entity.item.FallingBlockEntity entity : summon.orbiters) {
-            if (entity != null) {
-                entity.discard();
+    /** 收掉所有圆环方块（异常兜底用；正常结束时多余的方块会留在空中）。 */
+    private static void discardOrbiters(ServerLevel level, BossArenaData data, Summon summon) {
+        for (BlockPos pos : new ArrayList<>(summon.orbitCells)) {
+            if (!level.getBlockState(pos).isAir()) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
             }
         }
-        summon.orbiters.clear();
-        summon.orbitStates.clear();
-        summon.orbitRings.clear();
-        summon.orbitAngles.clear();
-        summon.orbitBorn.clear();
-        java.util.Arrays.fill(summon.orbitUsed, 0);
+        summon.orbitCells.clear();
+        summon.usableCells.clear();
+        summon.pendingRing.clear();
+        resetRings(summon);
     }
 
     /** 尖刺 + 边界墙 + 召唤 boss（在光柱阶段完成）。 */
@@ -980,29 +1064,19 @@ public final class BossArena {
         Job job = summon.job;
         if (job.spikes == null) {
             job.spikes = spikes(data);
-            LOGGER.info("[divinebeast] {} 竞技场尖刺 {} 列（{}~{} 根圆锥，半径 {}-{} 环带内）",
+            LOGGER.info("[divinebeast] {} 竞技场尖刺 {} 块（{}~{} 根向内倾斜的爪子，根部 ≥{} 格）",
                     level.dimension().location(), job.spikes.size(), SPIKE_MIN_COUNT, SPIKE_MAX_COUNT,
-                    (int) SPIKE_INNER_RADIUS, RADIUS);
+                    (int) SPIKE_INNER_RADIUS);
         }
         if (job.spikeIndex < job.spikes.size()) {
             int budget = SPIKE_BLOCKS_PER_TICK;
             while (budget > 0 && job.spikeIndex < job.spikes.size()) {
-                SpikeColumn column = job.spikes.get(job.spikeIndex);
-                if (job.spikeLayer < 1) {
-                    job.spikeLayer = 1;
-                }
-                while (job.spikeLayer <= column.height() && budget > 0) {
-                    int x = column.x();
-                    int y = job.y0 + job.spikeLayer;
-                    int z = column.z();
-                    level.setBlock(new BlockPos(x, y, z), pickBlock(kind, job.seed, x, y, z), 2);
-                    job.spikeLayer++;
-                    budget--;
-                }
-                if (job.spikeLayer > column.height()) {
-                    job.spikeIndex++;
-                    job.spikeLayer = 1;
-                }
+                SpikeBlock block = job.spikes.get(job.spikeIndex++);
+                int x = block.x();
+                int y = job.y0 + block.y();
+                int z = block.z();
+                level.setBlock(new BlockPos(x, y, z), pickBlock(kind, job.seed, x, y, z), 2);
+                budget--;
             }
             return;
         }
@@ -1283,28 +1357,18 @@ public final class BossArena {
             return false;
         }
 
-        List<SpikeColumn> spikes = spikes(data);
+        List<SpikeBlock> spikes = spikes(data);
         while (budget > 0 && job.spikeIndex < spikes.size()) {
-            SpikeColumn column = spikes.get(job.spikeIndex);
-            if (job.spikeLayer < 1) {
-                job.spikeLayer = 1;
+            SpikeBlock block = spikes.get(job.spikeIndex++);
+            int x = block.x();
+            int y = y0 + block.y();
+            int z = block.z();
+            BlockState want = pickBlock(kind, seed, x, y, z);
+            BlockPos pos = new BlockPos(x, y, z);
+            if (level.getBlockState(pos).getBlock() != want.getBlock()) {
+                level.setBlock(pos, want, 2);
             }
-            while (job.spikeLayer <= column.height() && budget > 0) {
-                int x = column.x();
-                int y = y0 + job.spikeLayer;
-                int z = column.z();
-                BlockState want = pickBlock(kind, seed, x, y, z);
-                BlockPos pos = new BlockPos(x, y, z);
-                if (level.getBlockState(pos).getBlock() != want.getBlock()) {
-                    level.setBlock(pos, want, 2);
-                }
-                job.spikeLayer++;
-                budget--;
-            }
-            if (job.spikeLayer > column.height()) {
-                job.spikeIndex++;
-                job.spikeLayer = 1;
-            }
+            budget--;
         }
         return job.spikeIndex >= spikes.size();
     }
@@ -1337,10 +1401,11 @@ public final class BossArena {
      * 根部一定在半径 50 以外（58~94 格），尖端朝圆心方向倾斜，所以尖端可以伸进半径 50 以内；
      * 底部着地、往上逐层收窄并向内偏移，最后收成朝向圆心的尖。
      */
-    private static List<SpikeColumn> spikes(BossArenaData data) {
+    private static List<SpikeBlock> spikes(BossArenaData data) {
         java.util.Random random = new java.util.Random(arenaSeed(data) ^ 0x2545F4914F6CDD1DL);
         int count = SPIKE_MIN_COUNT + random.nextInt(SPIKE_MAX_COUNT - SPIKE_MIN_COUNT + 1);
-        java.util.Map<Long, Integer> heights = new java.util.HashMap<>();
+        java.util.Set<Long> cells = new java.util.HashSet<>();
+        List<SpikeBlock> blocks = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             double angle = random.nextDouble() * Math.PI * 2.0D;
             double baseDistance = SPIKE_INNER_RADIUS + 8.0D
@@ -1369,26 +1434,24 @@ public final class BossArena {
                         }
                         int x = (int) Math.round(cx) + dx;
                         int z = (int) Math.round(cz) + dz;
-                        long key = ((long) x << 32) | (z & 0xFFFFFFFFL);
-                        int columnHeight = layer + 1;
-                        Integer previous = heights.get(key);
-                        if (previous == null || previous < columnHeight) {
-                            heights.put(key, columnHeight);
+                        int y = layer + 1;
+                        // 只放这一层自己的方块（不再"从地面补到顶端"，所以悬空的爪尖不会连到地面）
+                        if (cells.add(BlockPos.asLong(x, y, z))) {
+                            blocks.add(new SpikeBlock(x, y, z));
                         }
                     }
                 }
             }
         }
-        List<SpikeColumn> columns = new ArrayList<>(heights.size());
-        for (java.util.Map.Entry<Long, Integer> entry : heights.entrySet()) {
-            int x = (int) (entry.getKey() >> 32);
-            int z = (int) (long) entry.getKey();
-            columns.add(new SpikeColumn(x, z, entry.getValue()));
-        }
-        return columns;
+        return blocks;
     }
 
-    private record SpikeColumn(int x, int z, int height) {
+    /** 尖刺上的一个方块：y 是相对台面的层数（1 = 台面上第一层）。 */
+    private record SpikeBlock(int x, int y, int z) {
+    }
+
+    /** 已被吸收、等着出现在圆环上的方块（arriveTick = 到哪个 tick 才放下去）。 */
+    private record PendingRing(BlockState state, int arriveTick) {
     }
 
     // ==================================================================
@@ -1533,22 +1596,18 @@ public final class BossArena {
         boolean rotationStopped;
         /** 连续失败次数（兜底也失败就放弃仪式，避免每 tick 报错） */
         int failures;
-        /** 当前圆环数量（固定 {@link #ORBIT_RINGS}） */
-        int ringCount = ORBIT_RINGS;
-        /** 法阵上空的悬浮方块（原版 FallingBlockEntity，关掉重力） */
-        final List<net.minecraft.world.entity.item.FallingBlockEntity> orbiters = new ArrayList<>();
-        /** 每个悬浮方块对应的方块状态（实体被刷新/回收时靠它还原） */
-        final List<BlockState> orbitStates = new ArrayList<>();
-        /** 每个悬浮方块所在的环 */
-        final List<Integer> orbitRings = new ArrayList<>();
-        /** 每个悬浮方块在环上的角度（均匀等分，保证首尾相连） */
-        final List<Double> orbitAngles = new ArrayList<>();
-        /** 每个悬浮方块的生成时刻（用于提前刷新，避免被原版 600 tick 清除） */
-        final List<Integer> orbitBorn = new ArrayList<>();
-        /** 每个环已占用的槽位数 */
-        final int[] orbitUsed = new int[ORBIT_RINGS];
-        /** 每个环的槽位总数（按周长算，一块一格 → 首尾相连） */
-        final int[] orbitSlots = new int[ORBIT_RINGS];
+        /** 圆环半径列表：初始 5 个，方块放不下时先往环与环中间插，再往外扩 */
+        final List<Double> ringRadii = new ArrayList<>();
+        /** 每个环已占用的方块数（含厚度层） */
+        final List<Integer> ringUsed = new ArrayList<>();
+        /** 每个环的槽位总数（周长 × 厚度） */
+        final List<Integer> ringSlots = new ArrayList<>();
+        /** 空中圆环上的真实方块坐标（实测 setBlock 放置，不用实体） */
+        final List<BlockPos> orbitCells = new ArrayList<>();
+        /** 圆环里"能用来做场地"的方块，浇筑时按顺序消耗 */
+        final java.util.ArrayDeque<BlockPos> usableCells = new java.util.ArrayDeque<>();
+        /** 已经被吸收、但还没出现在圆环上的方块（光束散了才抵达） */
+        final java.util.ArrayDeque<PendingRing> pendingRing = new java.util.ArrayDeque<>();
         final Job job = new Job();
 
         Summon() {
@@ -1579,7 +1638,7 @@ public final class BossArena {
         /** 每 tick 的粒子喷流额度 */
         int jetBudget = 120;
         /** 尖刺 */
-        List<SpikeColumn> spikes;
+        List<SpikeBlock> spikes;
         int spikeIndex;
         int spikeLayer = 1;
         boolean wallDone;
