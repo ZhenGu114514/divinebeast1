@@ -470,9 +470,10 @@ public final class BossArena {
                     emitCircle(level, data, summon.timer);
                     // 吸收 + 光束散去后方块抵达圆环（圆环是真实方块，不需要每 tick 更新位置）
                     boolean scanned = absorbTick(level, kind, data, summon);
+                    Job job = summon.job;
                     summon.timer++;
                     summon.clock++;
-                    // 至少演满 30 秒：方块少的时候也要等够时间
+                    // 至少演满 30 秒：方块少的时候也要等够时间；流体也要扫完
                     boolean fluidDone = job.columnsX != null
                             && job.fluidCursor >= job.columnsX.length;
                     if (scanned && fluidDone && summon.timer >= ABSORB_MIN_TICKS) {
