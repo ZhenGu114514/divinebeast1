@@ -199,6 +199,8 @@ public class DivineBoss extends PathfinderMob {
     private final Kind kind;
     private final ServerBossEvent bossBar;
     private boolean provoked;
+    /** 首次被击败后进入"交易形态"：免疫一切伤害、不索敌、不攻击，只能交易 */
+    private boolean pacified;
     private double homeX;
     private double homeY;
     private double homeZ;
@@ -265,6 +267,25 @@ public class DivineBoss extends PathfinderMob {
         return provoked;
     }
 
+    /** 是否已进入"首次被击败后"的交易形态。 */
+    public boolean isPacified() {
+        return this.pacified;
+    }
+
+    /** 切换到交易形态：清仇恨、停下 AI，此后免疫一切伤害（右键交易仍然可用）。 */
+    public void setPacified(boolean value) {
+        this.pacified = value;
+        if (value) {
+            this.provoked = false;
+            this.setTarget(null);
+            this.setLastHurtByMob(null);
+            this.setLastHurtByPlayer(null);
+            this.getNavigation().stop();
+            this.setDeltaMovement(Vec3.ZERO);
+            this.setNoAi(true);
+        }
+    }
+
     public boolean isClone() {
         return clone;
     }
@@ -326,6 +347,15 @@ public class DivineBoss extends PathfinderMob {
             if (--this.cloneLife <= 0) {
                 this.dieNormally();   // 走正常死亡流程：会播死亡动画
                 return;
+            }
+        }
+        if (this.pacified) {
+            // 交易形态：永远不索敌、不移动、不攻击（只能右键交易）
+            if (this.getTarget() != null) {
+                this.setTarget(null);
+            }
+            if (!this.isNoAi()) {
+                this.setNoAi(true);
             }
         }
         if (this.tickCount % 10 == 0) {
@@ -553,6 +583,9 @@ public class DivineBoss extends PathfinderMob {
         if (this.handlingHurt) {
             return false;
         }
+        if (this.pacified) {
+            return false;   // 首次被击败后进入交易形态：不再受到任何攻击
+        }
         if (!(source.getEntity() instanceof Player player)) {
             return false;
         }
@@ -670,6 +703,9 @@ public class DivineBoss extends PathfinderMob {
     /** 『兽』的招式：命中玩家时吸取玩家一半当前生命，并回复"吸取量 ×10"的血。 */
     @Override
     public boolean doHurtTarget(Entity target) {
+        if (this.pacified) {
+            return false;   // 交易形态绝不攻击
+        }
         boolean hit = super.doHurtTarget(target);
         if (hit && !this.level().isClientSide && this.kind == Kind.BEAST && target instanceof Player player) {
             float drain = player.getHealth() * 0.5F;
@@ -896,6 +932,7 @@ public class DivineBoss extends PathfinderMob {
         tag.putDouble("DivineHomeY", this.homeY);
         tag.putDouble("DivineHomeZ", this.homeZ);
         tag.putBoolean("DivineProvoked", this.provoked);
+        tag.putBoolean("DivinePacified", this.pacified);
         tag.putInt("DivineAwakenings", this.awakenings);
         tag.putInt("DivinePhase", this.phase);
         tag.putBoolean("DivineClone", this.clone);
@@ -919,6 +956,10 @@ public class DivineBoss extends PathfinderMob {
             this.homeZ = tag.getDouble("DivineHomeZ");
         }
         this.provoked = tag.getBoolean("DivineProvoked");
+        this.pacified = tag.getBoolean("DivinePacified");
+        if (this.pacified) {
+            this.provoked = false;   // 交易形态不会进入战斗
+        }
         this.awakenings = Math.min(AWAKEN_MAX_STACKS, tag.getInt("DivineAwakenings"));
         this.phase = Math.max(1, Math.min(3, tag.getInt("DivinePhase")));
         this.clone = tag.getBoolean("DivineClone");

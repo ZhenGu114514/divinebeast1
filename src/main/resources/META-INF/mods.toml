@@ -4,7 +4,7 @@ license = "All rights reserved"
 
 [[mods]]
 modId = "divinebeast"
-version = "1.7.20"
+version = "1.7.24"
 displayName = "Divine & Beast 祂"
 authors = "divinebeast"
 description = """
@@ -20,8 +20,11 @@ description = """
   脑后星环、万法附魔、蹈水履火（在水与岩浆中视野不受遮挡且移速不降低）等
 · 击败末影龙 / 凋灵可分别获得「时刻」与「法则」饰品；另有可重复的绿宝石兑换任务
 · 中立 boss：『我』『兽』『祂』分别只在主世界 / 地狱 / 末地出现，位于距世界中心 1000 格外，
-  降临时会清出半径 100 格、高 10 格的场地并铺上泥土 / 下界岩 / 末地石；被玩家攻击前完全不动，
-  可用 绿宝石 / 熟猪排 / 泥土 与它们交易，50 格内的敌对生物会被推开（另有刷怪蛋可手动召唤）
+  降临时清空半径 100 格上方的全部方块，地面用各自材质的完整砖块随机混铺
+  （主世界：石砖/闪长岩/安山岩/深板岩系；地狱：下界砖+石英系；末地：末地石砖+紫珀），
+  并在半径 50~100 的环带里由内向外刺出 14~24 根高低粗细各异的同材质尖刺，每 20 秒补齐场内缺失的方块；
+  被玩家攻击前完全不动，可用 绿宝石 / 熟猪排 / 泥土 与它们交易，50 格内的敌对生物会被推开（另有刷怪蛋）；
+  第一次被击败之后它会进入「交易形态」：不会攻击、也不会受到任何攻击，只能与它交易
 
 前置：需要 Curios API（1.20.1）。未安装时物品照常存在与合成，但所有槽位与效果关闭。
 可选：安装 FTB Quests 后会自动向任务书注入本模组的饰品图鉴章节（含按键说明与注意事项）。
@@ -47,10 +50,16 @@ The Beast — each paired with 12 Moments / 12 Laws that lift its curses one by 
 · Slaying the Ender Dragon / the Wither drops Moment / Law trinkets; repeatable
   emerald-for-reward quests are also included
 · Neutral bosses: I / Beast / He appear only in the Overworld / Nether / End, 1000+
-  blocks from the world origin. Each descends onto a cleared 200-block-wide, 10-high
-  arena floored with dirt / netherrack / end stone, never moves until a player hits it,
-  trades for emeralds / cooked porkchops / dirt, and pushes hostiles within 50 blocks
-  away (spawn eggs are included for manual testing)
+  blocks from the world origin. Each summon clears every block above a 200-block-wide
+  arena and floors it with a random mix of full blocks (Overworld: stone brick /
+  diorite / andesite / deepslate family; Nether: nether brick + quartz family;
+  End: end stone brick + purpur), shoots 14-24 random spikes of the same blocks
+  outward within the 50-100 block band, and refills any missing arena blocks
+  every 20 seconds.
+  It never moves until a player hits it, trades for emeralds / cooked porkchops /
+  dirt, and pushes hostiles within 50 blocks away (spawn eggs are included).
+  After its FIRST defeat it becomes a trading-only form: it no longer attacks and
+  can no longer be attacked at all
 
 Requires Curios API (1.20.1); without it the items still exist and can be crafted,
 but every slot and effect is disabled. Optional: with FTB Quests installed this mod

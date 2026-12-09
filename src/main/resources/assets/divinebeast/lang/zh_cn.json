@@ -106,6 +106,7 @@
   "divinebeast.msg.boss.defeated": "%s 已被击败 —— 它将在 10 秒后重新凝聚（觉醒 %s 层）。",
   "divinebeast.msg.boss.defeated_broadcast": "%s 在 (%s, %s) 被 %s 击败，10 秒后重新凝聚（觉醒 %s 层）。",
   "divinebeast.msg.boss.reborn": "%s 已重新凝聚。",
+  "divinebeast.msg.boss.pacified": "%s 已被彻底击败 —— 此后它不会攻击，也不会受到任何攻击，只能与它交易。",
   "item.divinebeast.self_pickaxe": "「我」镐",
   "item.divinebeast.self_axe": "「我」斧",
   "item.divinebeast.self_shovel": "「我」锹",
@@ -159,6 +160,9 @@
   "divinebeast.msg.boss.drain": "%s 吸取了你 %s 点生命！",
   "divinebeast.msg.boss.respawn_broadcast": "%s 在 (%s, %s) 被 %s 击溃，于原地重新凝聚（觉醒 %s 层）。",
   "divinebeast.msg.boss.arena": "远方传来大地的震颤…… %s 已降临于 (%s, %s)。",
+  "divinebeast.msg.boss.crystal": "一枚末影水晶出现在 %s 的场地中心 —— 打碎它，召唤仪式便会开始。",
+  "divinebeast.msg.boss.ritual": "法阵展开，场地正被抹去……",
+  "divinebeast.msg.boss.pillar_rise": "光柱在 (%s, %s) 升起，大地为之震颤 —— 仪式即将完成。",
 
   "divinebeast.msg.potion_stored": "已存入 %s 个药水效果（佩戴期间永久生效，摘下即收回）",
   "divinebeast.msg.potion_cleared": "已清空『已存在存在时刻』储存的药水效果，并收回其永久效果",

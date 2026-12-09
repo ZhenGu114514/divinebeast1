@@ -12,6 +12,8 @@ public final class BossClient {
 
     public static void init(IEventBus modBus) {
         modBus.addListener(BossClient::onRegisterRenderers);
+        // 罗盘 HUD / 光柱抖动 / 全屏大字
+        CinematicClient.register();
     }
 
     private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {

@@ -63,6 +63,19 @@ public final class Networking {
                 BossTradeRequestMessage::encode,
                 BossTradeRequestMessage::decode,
                 BossTradeRequestMessage::handle);
+        // 罗盘 HUD 需要的场地坐标 + 召唤演出（画面抖动 / 全屏大字）
+        CHANNEL.registerMessage(nextId++, ArenaInfoMessage.class,
+                ArenaInfoMessage::encode,
+                ArenaInfoMessage::decode,
+                ArenaInfoMessage::handle);
+        CHANNEL.registerMessage(nextId++, ShakeScreenMessage.class,
+                ShakeScreenMessage::encode,
+                ShakeScreenMessage::decode,
+                ShakeScreenMessage::handle);
+        CHANNEL.registerMessage(nextId++, BigTitleMessage.class,
+                BigTitleMessage::encode,
+                BigTitleMessage::decode,
+                BigTitleMessage::handle);
     }
 
     public static void sendToServer(Object message) {
@@ -72,5 +85,10 @@ public final class Networking {
     /** 发送到指定玩家（S2C）。 */
     public static void sendToPlayer(ServerPlayer player, Object message) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), message);
+    }
+
+    /** 广播给所有在线玩家（S2C）。 */
+    public static void sendToAll(Object message) {
+        CHANNEL.send(PacketDistributor.ALL.noArg(), message);
     }
 }

@@ -106,6 +106,7 @@
   "divinebeast.msg.boss.defeated": "%s has been defeated — it will reform in 10 seconds (awakening %s).",
   "divinebeast.msg.boss.defeated_broadcast": "%s was defeated at (%s, %s) by %s and will reform in 10 seconds (awakening %s).",
   "divinebeast.msg.boss.reborn": "%s has reformed.",
+  "divinebeast.msg.boss.pacified": "%s has been truly defeated — it will no longer attack, nor can it be attacked; it can only be traded with.",
   "item.divinebeast.self_pickaxe": "I Pickaxe",
   "item.divinebeast.self_axe": "I Axe",
   "item.divinebeast.self_shovel": "I Shovel",
@@ -159,6 +160,9 @@
   "divinebeast.msg.boss.drain": "%s drained %s of your health!",
   "divinebeast.msg.boss.respawn_broadcast": "%s was shattered at (%s, %s) by %s and reformed on the spot (awakening %s).",
   "divinebeast.msg.boss.arena": "The earth trembles in the distance... %s has descended at (%s, %s).",
+  "divinebeast.msg.boss.crystal": "An End Crystal has appeared at the centre of %s's arena — shatter it to begin the summoning ritual.",
+  "divinebeast.msg.boss.ritual": "The ritual circle unfolds, and the arena is being erased...",
+  "divinebeast.msg.boss.pillar_rise": "A pillar of light rises at (%s, %s) and the earth shakes — the ritual is almost complete.",
 
   "divinebeast.msg.potion_stored": "Stored %s potion effect(s) — permanent while worn, taken back when removed.",
   "divinebeast.msg.potion_cleared": "Cleared the stored potion effects of the Moment of Exist–Exist and took back their permanent effects.",
