@@ -136,10 +136,29 @@ public final class BossArena {
         }
         return cells.toArray(new int[0][]);
     }
+
+    /** 圆柱环的管半径分段：0 = 细环（1 格）；1/2/3 = 横截面半径 1/2/3 的管 */
+    private static final int[][] RING_TUBE_STAGE0 = {{0, 0}};
+
+    private static int[][] stageCells(int stage) {
+        if (stage <= 0) {
+            return RING_TUBE_STAGE0;
+        }
+        int clamped = Math.min(3, stage);
+        java.util.List<int[]> cells = new ArrayList<>();
+        for (int[] cell : RING_TUBE) {
+            if (cell[0] * cell[0] + cell[1] * cell[1] <= clamped * clamped) {
+                cells.add(cell);
+            }
+        }
+        return cells.toArray(new int[0][]);
+    }
     /** 开场最少造这么多块，保证 5 个环都成形 */
     private static final int ORBIT_BASE_FILL = 400;
     /** 场地厚度（5 格） */
     private static final int FLOOR_DEPTH = 5;
+    /** 建造结束后总清理：每 tick 检查多少个格子 */
+    private static final int CLEANUP_CHECKS_PER_TICK = 30000;
 
     // ---- 施工预算 ----
     private static final int CHUNKS_PER_TICK = 1;
@@ -171,25 +190,81 @@ public final class BossArena {
     /** 粒子只发给这个距离内的玩家（字节级开销控制） */
     private static final double PARTICLE_RANGE = 384.0D;
 
+    /** 「我」场地底座：石制（只含石砖系，不含闪长岩 / 安山岩 / 深板岩） */
     private static final Block[] SELF_PALETTE = {
             Blocks.STONE_BRICKS, Blocks.CRACKED_STONE_BRICKS, Blocks.MOSSY_STONE_BRICKS,
-            Blocks.CHISELED_STONE_BRICKS, Blocks.POLISHED_DIORITE, Blocks.POLISHED_ANDESITE,
-            Blocks.DEEPSLATE_BRICKS, Blocks.CRACKED_DEEPSLATE_BRICKS, Blocks.DEEPSLATE_TILES,
-            Blocks.CRACKED_DEEPSLATE_TILES, Blocks.CHISELED_DEEPSLATE, Blocks.POLISHED_DEEPSLATE
+            Blocks.CHISELED_STONE_BRICKS
     };
+    /** 「兽」场地底座：下界砖制（全部是下界砖系） */
     private static final Block[] BEAST_PALETTE = {
             Blocks.NETHER_BRICKS, Blocks.CRACKED_NETHER_BRICKS, Blocks.CHISELED_NETHER_BRICKS,
-            Blocks.RED_NETHER_BRICKS, Blocks.QUARTZ_BLOCK, Blocks.CHISELED_QUARTZ_BLOCK,
-            Blocks.QUARTZ_BRICKS, Blocks.QUARTZ_PILLAR, Blocks.SMOOTH_QUARTZ
+            Blocks.RED_NETHER_BRICKS
     };
+    /** 「祂」场地底座：末地石制（末地石 / 末地石砖） */
     private static final Block[] HE_PALETTE = {
-            Blocks.END_STONE_BRICKS, Blocks.PURPUR_BLOCK, Blocks.PURPUR_PILLAR
+            Blocks.END_STONE, Blocks.END_STONE_BRICKS
     };
 
-    /** 「我」：这些基材可以合成成石砖 / 深板岩砖 / 磨制闪长岩等 */
+    /** 底座上的点缀同心圆用的"其他材质"（与各自底座材质不同） */
+    private static final Block[] SELF_DECOR = {
+            Blocks.POLISHED_DIORITE, Blocks.POLISHED_ANDESITE, Blocks.DEEPSLATE_TILES,
+            Blocks.POLISHED_DEEPSLATE, Blocks.QUARTZ_BLOCK
+    };
+    private static final Block[] BEAST_DECOR = {
+            Blocks.QUARTZ_BLOCK, Blocks.CHISELED_QUARTZ_BLOCK, Blocks.QUARTZ_BRICKS,
+            Blocks.QUARTZ_PILLAR, Blocks.SMOOTH_QUARTZ
+    };
+    private static final Block[] HE_DECOR = {
+            Blocks.PURPUR_BLOCK, Blocks.PURPUR_PILLAR
+    };
+
+    private static Block[] decorFor(DivineBoss.Kind kind) {
+        return switch (kind) {
+            case SELF -> SELF_DECOR;
+            case BEAST -> BEAST_DECOR;
+            case HE -> HE_DECOR;
+        };
+    }
+
+    /**
+     * 底座上的装饰：一圈圈<b>间距不均匀、带断口</b>的同心圆，用与底座不同的材质点缀。
+     * 最小的圈半径 ≥ 10 格；不在装饰圈上时返回 null（用底座材质）。
+     */
+    private static BlockState decorBlock(DivineBoss.Kind kind, long seed, int centerX, int centerZ,
+                                         int x, int z) {
+        Block[] decor = decorFor(kind);
+        int dx = x - centerX;
+        int dz = z - centerZ;
+        double dist = Math.sqrt((double) dx * dx + (double) dz * dz);
+        if (dist < 9.5D) {
+            return null;   // 中心 10 格内不画装饰圈
+        }
+        java.util.Random random = new java.util.Random(seed ^ 0x5DEECE66DL);
+        double radius = 10.0D + random.nextDouble() * 5.0D;   // 最小一圈 ≥ 10 格
+        int ring = 0;
+        while (radius <= RADIUS - 8.0D) {
+            double width = 0.5D;
+            int dash = 3 + random.nextInt(4);
+            int gap = 2 + random.nextInt(3);
+            double phase = random.nextDouble() * 360.0D;
+            if (Math.abs(dist - radius) <= width) {
+                double angle = Math.toDegrees(Math.atan2(dz, dx));
+                double frac = ((angle + phase) / 360.0D + 1.0D) % 1.0D;
+                int cells = Math.max(8, (int) Math.round(Math.PI * 2.0D * radius / (dash + gap)));
+                int cell = (int) Math.floor(frac * cells);
+                if (cell % (dash + gap) < dash) {
+                    return decor[ring % decor.length].defaultBlockState();
+                }
+            }
+            radius += 6.0D + random.nextDouble() * 13.0D;   // 圈与圈的间距不均匀
+            ring++;
+        }
+        return null;
+    }
+
+    /** 「我」：只有纯石头 / 圆石算"石制基材"（闪长岩 / 安山岩 / 深板岩都不算） */
     private static final Block[] SELF_SOURCES = {
-            Blocks.STONE, Blocks.COBBLESTONE, Blocks.DEEPSLATE, Blocks.COBBLED_DEEPSLATE,
-            Blocks.DIORITE, Blocks.ANDESITE, Blocks.GRANITE, Blocks.TUFF
+            Blocks.STONE, Blocks.COBBLESTONE
     };
     /** 「兽」：下界岩 → 下界砖，下界石英矿 → 石英 */
     private static final Block[] BEAST_SOURCES = {
@@ -204,6 +279,16 @@ public final class BossArena {
     private static final Map<ResourceKey<Level>, Summon> SUMMONS = new HashMap<>();
     /** 补齐进度 */
     private static final Map<ResourceKey<Level>, RefillJob> REFILLS = new HashMap<>();
+
+    /** 末地：水晶打碎前预先建好的 5 个圆柱环（打碎后会被仪式"接管"为初始圆环） */
+    private static final Map<ResourceKey<Level>, EndRingPrebuild> END_PREBUILDS = new HashMap<>();
+    /** 已经预先建好、等待仪式接管的维度 */
+    private static final java.util.Set<ResourceKey<Level>> END_PREBUILT_READY = new java.util.HashSet<>();
+    /** 末地圆环可用方块：末地中会出现的 / 与末地相关的方块 */
+    private static final Block[] END_RING_PALETTE = {
+            Blocks.END_STONE, Blocks.END_STONE_BRICKS, Blocks.PURPUR_BLOCK,
+            Blocks.PURPUR_PILLAR, Blocks.CHORUS_PLANT, Blocks.OBSIDIAN, Blocks.END_ROD
+    };
 
     private BossArena() {
     }
@@ -324,6 +409,8 @@ public final class BossArena {
             }
             case PHASE_CRYSTAL -> {
                 if (anyPlayerNear(level, data)) {
+                    // 末地：水晶还没打碎就已经在场地里建出 5 个圆柱环
+                    advanceEndRingPrebuild(level, data, kind);
                     tickCrystal(level, data);
                 }
             }
@@ -412,14 +499,32 @@ public final class BossArena {
         int x = data.siteX();
         int z = data.siteZ();
         int y = crystalY(level, x, z);
+        // 水晶出现前先把上一场可能残留的圆环方块清掉：细环必须等水晶被打碎后才开始建
+        clearLeftoverRings(level, data);
         EndCrystal crystal = new EndCrystal(level, x + 0.5D, y, z + 0.5D);
         crystal.setShowBottom(false);
         level.addFreshEntity(crystal);
         data.setCrystal(crystal.getUUID(), y);
         data.setPhase(PHASE_CRYSTAL);
+        if (kind == DivineBoss.Kind.HE) {
+            // 末地场地贴近建造极限：先把预期台面高度写进存档，圆环高度才和之后一致
+            data.setArenaY(level.getMinBuildHeight() + FLOOR_DEPTH);
+            END_PREBUILDS.put(level.dimension(), new EndRingPrebuild());
+        }
         broadcast(level, Component.translatable("divinebeast.msg.boss.crystal", bossName(kind)));
         LOGGER.info("[divinebeast] {} 场地的末影水晶已投放于 ({}, {}, {})",
                 level.dimension().location(), x, y, z);
+    }
+
+    /** 水晶投放前清理可能残留的圆环方块（按初始 5 环几何位置清一遍）。 */
+    private static void clearLeftoverRings(ServerLevel level, BossArenaData data) {
+        Summon temp = new Summon();
+        resetRings(temp);
+        clearRings(level, data, temp);
+        temp.ringRadii.clear();
+        temp.ringStage.clear();
+        temp.ringUsed.clear();
+        temp.ringSlots.clear();
     }
 
     /**
@@ -471,13 +576,17 @@ public final class BossArena {
     private static final int STAGE_DONE = 6;
     /** 兜底：仪式中途出异常就跳过所有演出，直接把场地建完并召唤 boss */
     private static final int STAGE_FALLBACK = 7;
+    /** 建造结束后的总清理：半径 100 内、从底座往上，凡不是本次建造出来的方块全部清掉 */
+    private static final int STAGE_CLEANUP = 8;
 
     private static void tickRitual(ServerLevel level, DivineBoss.Kind kind, BossArenaData data) {
         Summon summon = SUMMONS.computeIfAbsent(level.dimension(), key -> new Summon());
+        // 末地：就算水晶提前被打碎，也继续把预建的 5 个圆柱环建完（不清理重建）
+        advanceEndRingPrebuild(level, data, kind);
         try {
             switch (summon.stage) {
                 case STAGE_INTRO -> {
-                    emitCircle(level, data, summon.timer);
+                    emitCircle(level, kind, data, summon.timer);
                     if (++summon.timer >= INTRO_TICKS) {
                         summon.stage = STAGE_ABSORB;
                         summon.timer = 0;
@@ -485,7 +594,7 @@ public final class BossArena {
                     }
                 }
                 case STAGE_ABSORB -> {
-                    emitCircle(level, data, summon.timer);
+                    emitCircle(level, kind, data, summon.timer);
                     // 吸收 + 光束散去后方块抵达圆环（圆环是真实方块，不需要每 tick 更新位置）
                     boolean scanned = absorbTick(level, kind, data, summon);
                     Job job = summon.job;
@@ -505,22 +614,34 @@ public final class BossArena {
                     }
                 }
                 case STAGE_POUR -> {
-                    emitCircle(level, data, summon.timer);
+                    emitCircle(level, kind, data, summon.timer);
                     boolean poured = pourTick(level, kind, data, summon);
                     // 还有方块在路上就继续让它们抵达圆环
                     arriveRingBlocks(level, data, summon, kind);
                     summon.timer++;
                     summon.clock++;
                     if (poured) {
-                        summon.stage = STAGE_PILLAR;
+                        summon.stage = STAGE_CLEANUP;
                         summon.timer = 0;
                         // 台面完成：停止旋转，多余的方块留在空中（不收回）
                         summon.rotationStopped = true;
+                    }
+                }
+                case STAGE_CLEANUP -> {
+                    emitCircle(level, kind, data, summon.timer);
+                    boolean cleaned = cleanupTick(level, kind, data, summon);
+                    arriveRingBlocks(level, data, summon, kind);
+                    summon.timer++;
+                    if (cleaned) {
+                        summon.stage = STAGE_PILLAR;
+                        summon.timer = 0;
                         startPillar(level, data);
+                        LOGGER.info("[divinebeast] {} 场地总清理完成（半径 {} 内只保留本次建造之物）",
+                                level.dimension().location(), RADIUS);
                     }
                 }
                 case STAGE_PILLAR -> {
-                    emitCircle(level, data, summon.timer);
+                    emitCircle(level, kind, data, summon.timer);
                     emitPillar(level, data, summon.timer);
                     advanceSpikes(level, kind, data, summon);
                     // 环上还有没到的方块，继续让它们抵达（保证 5 个环一定摆出来）
@@ -533,7 +654,7 @@ public final class BossArena {
                     }
                 }
                 case STAGE_FADE -> {
-                    emitFadingCircle(level, data, summon.timer);
+                    emitFadingCircle(level, kind, data, summon.timer);
                     if (++summon.timer >= FADE_TICKS) {
                         summon.stage = STAGE_TITLE;
                         summon.timer = 0;
@@ -546,7 +667,7 @@ public final class BossArena {
                 }
                 case STAGE_TITLE -> summon.stage = STAGE_DONE;
                 case STAGE_FALLBACK -> {
-                    emitCircle(level, data, summon.timer);
+                    emitCircle(level, kind, data, summon.timer);
                     if (fallbackTick(level, kind, data, summon)) {
                         summon.stage = STAGE_PILLAR;
                         summon.timer = 0;
@@ -617,9 +738,13 @@ public final class BossArena {
                 int x = job.columnsX[job.cursor];
                 int z = job.columnsZ[job.cursor];
                 job.cursor++;
-                BlockState state = pickBlock(kind, job.seed, x, job.y0, z);
+                BlockState decor = decorBlock(kind, job.seed, job.centerX, job.centerZ, x, z);
+                BlockState state = decor != null ? decor
+                        : pickBlock(kind, job.seed, x, job.y0, z);
                 for (int layer = 0; layer < FLOOR_DEPTH; layer++) {
-                    level.setBlock(new BlockPos(x, job.y0 - layer, z), state, 2);
+                    BlockPos pos = new BlockPos(x, job.y0 - layer, z);
+                    level.setBlock(pos, state, 2);
+                    job.protectedKeys.add(pos.asLong());
                 }
             }
             return false;
@@ -649,16 +774,35 @@ public final class BossArena {
                 old.discard();
             }
         }
-        clearRings(level, data, summon);
+        // 末地：水晶打碎前已经建好的 5 个圆柱环不清理、继续建完；
+        // 仪式清出来的方块再去建"其余的环"
+        boolean isEnd = kind == DivineBoss.Kind.HE;
+        if (isEnd) {
+            END_PREBUILT_READY.remove(level.dimension());
+            if (!END_PREBUILDS.containsKey(level.dimension())) {
+                END_PREBUILDS.put(level.dimension(), new EndRingPrebuild());
+            }
+        } else {
+            clearRings(level, data, summon);
+        }
         summon.orbitCells.clear();
         summon.ringKeys.clear();
         summon.usableCells.clear();
         summon.pendingRing.clear();
+        summon.job.protectedKeys.clear();
+        summon.job.cleanCursor = -1;
+        summon.job.fluidCursor = -1;
         resetRings(summon);
-        Block[] palette = paletteFor(kind);
-        for (int i = 0; i < ORBIT_BASE_FILL; i++) {
-            spawnOrbiter(level, data, summon, kind,
-                    palette[level.random.nextInt(palette.length)].defaultBlockState());
+        if (isEnd) {
+            adoptEndRings(data, summon, kind);
+            LOGGER.info("[divinebeast] {} 接管末地预建圆环（{} 环），清出的方块将用于其余环",
+                    level.dimension().location(), summon.ringRadii.size());
+        } else {
+            Block[] palette = paletteFor(kind);
+            for (int i = 0; i < ORBIT_BASE_FILL; i++) {
+                spawnOrbiter(level, data, summon, kind,
+                        palette[level.random.nextInt(palette.length)].defaultBlockState());
+            }
         }
         LOGGER.info("[divinebeast] {} 法阵开始吸收场地（至少 {} tick，开场先摆 {} 块方块组成 {} 个环）",
                 level.dimension().location(), ABSORB_MIN_TICKS, ORBIT_BASE_FILL,
@@ -707,10 +851,18 @@ public final class BossArena {
             if (Level.OVERWORLD.equals(level.dimension())) {
                 job.y0 = FLOOR_DEPTH - 1;
             }
+            // 末地：场地紧贴最下方的建造极限（1.20.1 末地最低 y=0），地面占 y=0~4
+            if (Level.END.equals(level.dimension())) {
+                job.y0 = level.getMinBuildHeight() + FLOOR_DEPTH - 1;
+            }
             if (Double.isNaN(data.arenaY())) {
                 data.setArenaY(job.y0 + 1.0D);
             }
             LOGGER.info("[divinebeast] {} 仪式台面高度 y={}", level.dimension().location(), job.y0);
+            // 圆环最高点不能顶到世界高度限制（地狱基岩上层不算，可以贴上限）
+            int maxBuild = level.getMaxBuildHeight();
+            summon.ringTopY = Level.NETHER.equals(level.dimension())
+                    ? maxBuild - 2 : maxBuild - 12;
         }
         if (!job.chunksLoaded) {
             if (job.chunkWidth == 0) {
@@ -834,12 +986,11 @@ public final class BossArena {
         int slots = orbitSlotsFor(radius);
         int perSlot = cellsPerSlot(summon, outer);
         // 放在最外环"最上面一层方块之上 1 格"，不替换原有的环方块（取截面里最高的那一格）
+        int[][] cells = stageCells(summon.ringStage.get(outer));
         int topCell = 0;
-        if (perSlot > 1) {
-            for (int cell = 0; cell < perSlot; cell++) {
-                if (RING_TUBE[cell][1] > RING_TUBE[topCell][1]) {
-                    topCell = cell;
-                }
+        for (int cell = 0; cell < perSlot; cell++) {
+            if (cells[cell][1] > cells[topCell][1]) {
+                topCell = cell;
             }
         }
         for (int slot = 0; slot < slots; slot++) {
@@ -847,6 +998,7 @@ public final class BossArena {
             BlockPos target = BlockPos.containing(top[0], top[1] + 1.0D, top[2]);
             if (level.getBlockState(target).isAir()) {
                 level.setBlock(target, fluid.defaultBlockState(), 2);
+                summon.job.protectedKeys.add(target.asLong());
             }
         }
         LOGGER.info("[divinebeast] {} 清除了 {} 格水 / {} 格岩浆 → 最外圈（半径 {}）方块上方铺满{}",
@@ -858,6 +1010,47 @@ public final class BossArena {
      * 把场地范围内的<b>流体</b>（水 / 岩浆等）全部清成空气：
      * 覆盖台面以上已经清过的区域，以及台面以下 16 格（防止池子、含水层继续灌进来）。
      */
+    /**
+     * 建造结束后的<b>总清理</b>：以底座为底、向上一直到圆环最高点，
+     * 半径 {@link #RADIUS} 内凡<b>不是本次建造出来</b>的方块全部清成空气
+     * （场地 5 层、尖刺、边界墙、圆环方块、外圈流体这些都保留）。
+     *
+     * @return true = 整个圆柱都扫完了
+     */
+    private static boolean cleanupTick(ServerLevel level, DivineBoss.Kind kind, BossArenaData data,
+                                       Summon summon) {
+        Job job = summon.job;
+        if (job.columnsX == null) {
+            return true;
+        }
+        int top = Math.max(job.y0, summon.ringTopY);
+        if (job.cleanCursor < 0) {
+            job.cleanCursor = 0;
+            job.cleanY = top;
+        }
+        int budget = CLEANUP_CHECKS_PER_TICK;
+        while (budget > 0 && job.cleanCursor < job.columnsX.length) {
+            int x = job.columnsX[job.cleanCursor];
+            int z = job.columnsZ[job.cleanCursor];
+            while (budget > 0 && job.cleanY >= job.y0) {
+                BlockPos pos = new BlockPos(x, job.cleanY, z);
+                if (!level.getBlockState(pos).isAir()) {
+                    long key = pos.asLong();
+                    if (!summon.ringKeys.contains(key) && !job.protectedKeys.contains(key)) {
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                    }
+                }
+                job.cleanY--;
+                budget--;
+            }
+            if (job.cleanY < job.y0) {
+                job.cleanCursor++;
+                job.cleanY = top;
+            }
+        }
+        return job.cleanCursor >= job.columnsX.length;
+    }
+
     /**
      * 把场地范围内的<b>所有流体</b>（水 / 岩浆，地狱里主要是岩浆）清成空气：
      * 从上往下扫——台面以上 8 格、台面以下 32 格都在清扫范围内；
@@ -955,6 +1148,10 @@ public final class BossArena {
      */
     private static boolean spawnOrbiter(ServerLevel level, BossArenaData data, Summon summon,
                                         DivineBoss.Kind kind, BlockState state) {
+        // 细环必须在末影水晶被打碎之后才开始建：没进仪式阶段就不允许放环方块
+        if (data.phase() != PHASE_RITUAL) {
+            return false;
+        }
         for (int attempt = 0; attempt < 256; attempt++) {
             int ringCount = summon.ringRadii.size();
             if (ringCount <= 0) {
@@ -963,29 +1160,16 @@ public final class BossArena {
             if (summon.orbitCells.size() >= ORBIT_CAP) {
                 return false;
             }
-            int freeRings = 0;
-            for (int r = 0; r < ringCount; r++) {
-                if (summon.ringUsed.get(r) < summon.ringSlots.get(r)) {
-                    freeRings++;
-                }
-            }
-            if (freeRings <= 0) {
-                return false;   // 现有环都满了：交给调用方先去"加环/外扩"
-            }
-            // 随机挑一个还有空位的环：方块会随机分布在各环上，而不是从内层往外一层层填
-            int pick = level.random.nextInt(freeRings);
+            // 从最内圈开始，把一个环填满后再填下一个：保证每个圆环都是完整的
             int ring = -1;
             for (int r = 0; r < ringCount; r++) {
-                if (summon.ringUsed.get(r) >= summon.ringSlots.get(r)) {
-                    continue;
-                }
-                if (pick-- == 0) {
+                if (summon.ringUsed.get(r) < summon.ringSlots.get(r)) {
                     ring = r;
                     break;
                 }
             }
             if (ring < 0) {
-                return false;
+                return false;   // 现有环都满了：交给调用方先去"加环/外扩"
             }
             int used = summon.ringUsed.get(ring);
             summon.ringUsed.set(ring, used + 1);
@@ -1010,22 +1194,24 @@ public final class BossArena {
         summon.ringRadii.clear();
         summon.ringUsed.clear();
         summon.ringSlots.clear();
-        summon.ringFat.clear();
+        summon.ringStage.clear();
         summon.ringPhase = 0;
         summon.fatInsertCursor = 0;
+        summon.tubeStageCursor = 1;
+        summon.tubeRingCursor = -1;
         double step = (ORBIT_MAX_RADIUS - ORBIT_MIN_RADIUS) / (ORBIT_INITIAL_RINGS - 1);
         for (int i = 0; i < ORBIT_INITIAL_RINGS; i++) {
-            // 第一阶段：初始 5 个环全部用"一格方块"建成
-            insertRingAt(summon, i, ORBIT_MIN_RADIUS + i * step, false);
+            // 第一阶段：初始 5 个环全部用"一格方块"建成（管半径 0）
+            insertRingAt(summon, i, ORBIT_MIN_RADIUS + i * step, 0);
         }
     }
 
-    /** 在 index 处插入一个环（同时补上它的槽位与已用计数）。 */
-    private static void insertRingAt(Summon summon, int index, double radius, boolean fat) {
+    /** 在 index 处插入一个环（stage = 管半径阶段：0 细环 / 1~3 圆柱环）。 */
+    private static void insertRingAt(Summon summon, int index, double radius, int stage) {
         summon.ringRadii.add(index, radius);
-        summon.ringFat.add(index, fat);
-        // 槽位 = 周长（一块一格）× 截面方块数（细环 1 块 / 圆柱环 29 块）
-        summon.ringSlots.add(index, orbitSlotsFor(radius) * (fat ? RING_TUBE.length : 1));
+        summon.ringStage.add(index, stage);
+        // 槽位 = 周长（一块一格）× 截面方块数
+        summon.ringSlots.add(index, orbitSlotsFor(radius) * stageCells(stage).length);
         summon.ringUsed.add(index, 0);
     }
 
@@ -1044,28 +1230,30 @@ public final class BossArena {
     }
 
     /**
-     * 环的构建顺序（三阶段）：
+     * 环的构建顺序（四阶段）：
      * <ol>
-     *   <li><b>阶段 0</b>：先用"一格方块"把初始 5 个环建满；</li>
-     *   <li><b>阶段 1</b>：初始 5 环装不下后，<b>由外向内</b>依次插入"横截面半径 3"的圆柱环；</li>
-     *   <li><b>阶段 2</b>：还装不下，再做"不均匀"的通用构建（中间插环 / 往外扩）。</li>
+     *   <li><b>阶段 0</b>：先用"一格方块"把初始 5 个细环<b>全部建满</b>；</li>
+     *   <li><b>阶段 1</b>：把这 5 个细环<b>由外向内</b>变成圆柱环（细环本身成为圆柱的圆心）；</li>
+     *   <li><b>阶段 2</b>：还不够，<b>由外向内</b>在两环之间插新的圆柱环；</li>
+     *   <li><b>阶段 3</b>：再不够，做"不均匀"的通用构建（中间插环 / 往外扩）。</li>
      * </ol>
      */
     private static void ensureRingCapacity(Summon summon, int needed) {
         if (totalRingSlots(summon) >= needed) {
             return;
         }
-        // 阶段 0：初始 5 个细环填满前，不加任何新环
+        // 阶段 0：初始 5 个细环填满前，不加任何新环、也不变粗
         if (summon.ringPhase == 0) {
             summon.ringPhase = 1;
             summon.fatInsertCursor = 0;
         }
-        // 阶段 1：由外向内，在相邻环之间插入 3 格半径的圆柱环
+        // 阶段 1：由外向内、分几次把初始 5 个细环的管半径 1 → 2 → 3 逐渐加粗
         if (summon.ringPhase == 1) {
             int guard = 0;
-            while (totalRingSlots(summon) < needed && guard++ < RING_SAFETY_MAX_RINGS) {
-                if (!insertFatRingOuterToInner(summon)) {
+            while (totalRingSlots(summon) < needed && guard++ < 64) {
+                if (!advanceTubeThickness(summon)) {
                     summon.ringPhase = 2;
+                    summon.fatInsertCursor = 0;
                     break;
                 }
             }
@@ -1073,7 +1261,20 @@ public final class BossArena {
                 return;
             }
         }
-        // 阶段 2：不均匀构建（先中间插环，插不下再往外扩）
+        // 阶段 2：由外向内，在相邻环之间插入新的 3 格半径圆柱环
+        if (summon.ringPhase == 2) {
+            int guard = 0;
+            while (totalRingSlots(summon) < needed && guard++ < RING_SAFETY_MAX_RINGS) {
+                if (!insertFatRingOuterToInner(summon)) {
+                    summon.ringPhase = 3;
+                    break;
+                }
+            }
+            if (totalRingSlots(summon) >= needed) {
+                return;
+            }
+        }
+        // 阶段 3：不均匀构建（先中间插环，插不下再往外扩）
         int guard = 0;
         while (totalRingSlots(summon) < needed
                 && summon.ringRadii.size() < RING_SAFETY_MAX_RINGS && guard++ < 4096) {
@@ -1081,6 +1282,55 @@ public final class BossArena {
                 extendOutwardRing(summon);
             }
         }
+    }
+
+    /**
+     * 阶段 1 的一步：由外向内，把管半径 1 → 2 → 3 分几次加粗。
+     * <ol>
+     *   <li>第一遍：最外环 → 最内环，全部加粗到半径 1；</li>
+     *   <li>第二遍：同样由外向内，全部加粗到半径 2；</li>
+     *   <li>第三遍：由外向内，全部加粗到半径 3（最终圆柱环）。</li>
+     * </ol>
+     * 每加粗一层，原有方块正好落在新的管截面里，只会补上新增的外壳方块，不会挪动旧方块。
+     *
+     * @return false = 已经加粗到半径 3，阶段 1 结束
+     */
+    private static boolean advanceTubeThickness(Summon summon) {
+        int n = summon.ringRadii.size();
+        if (summon.tubeStageCursor > 3) {
+            return false;
+        }
+        if (summon.tubeRingCursor < 0 || summon.tubeRingCursor >= n) {
+            summon.tubeRingCursor = n - 1;   // 从最外环开始
+        }
+        int ring = summon.tubeRingCursor;
+        int stage = summon.tubeStageCursor;
+        if (summon.ringStage.get(ring) < stage) {
+            increaseRingStage(summon, ring, stage);
+        }
+        summon.tubeRingCursor--;
+        if (summon.tubeRingCursor < 0) {
+            summon.tubeStageCursor++;          // 下一遍：所有环再粗一层
+            summon.tubeRingCursor = n - 1;
+        }
+        return summon.tubeStageCursor <= 3;
+    }
+
+    /**
+     * 把第 ring 个环的管半径提高到 stage：容量扩成"周长 × 该半径的截面方块数"，
+     * 已放的方块仍落在新截面内，重新计数后会自动只补新增外壳的格子。
+     */
+    private static void increaseRingStage(Summon summon, int ring, int stage) {
+        if (ring < 0 || ring >= summon.ringRadii.size()) {
+            return;
+        }
+        if (summon.ringStage.get(ring) >= stage) {
+            return;
+        }
+        summon.ringStage.set(ring, stage);
+        summon.ringSlots.set(ring,
+                orbitSlotsFor(summon.ringRadii.get(ring)) * stageCells(stage).length);
+        summon.ringUsed.set(ring, 0);
     }
 
     /** 阶段 1：从最外一对环开始往内，在每两个环中间插一个 3 格半径的圆柱环。 */
@@ -1093,7 +1343,7 @@ public final class BossArena {
             if (b - a < RING_MIN_GAP * 2.0D) {
                 continue;
             }
-            insertRingAt(summon, i + 1, (a + b) / 2.0D, true);
+            insertRingAt(summon, i + 1, (a + b) / 2.0D, 3);
             summon.fatInsertCursor = g + 1;
             return true;
         }
@@ -1108,7 +1358,7 @@ public final class BossArena {
             if (b - a < RING_MIN_GAP * 2.0D) {
                 continue;   // 间距小于 18 就插不下（插进去两边都不足 9 格）
             }
-            insertRingAt(summon, i + 1, (a + b) / 2.0D, true);
+            insertRingAt(summon, i + 1, (a + b) / 2.0D, 3);
             return true;
         }
         return false;
@@ -1123,12 +1373,13 @@ public final class BossArena {
         if (last + gap > RING_SAFETY_MAX_RADIUS) {
             gap = RING_MIN_GAP;
         }
-        insertRingAt(summon, n, last + gap, true);
+        insertRingAt(summon, n, last + gap, 3);
     }
 
     /** 该环每个圆周格子对应多少块方块（细环 1 块 / 圆柱环 29 块）。 */
+    /** 该环每个圆周格子对应多少块方块（细环 1 块 / 圆柱环按各自管半径）。 */
     private static int cellsPerSlot(Summon summon, int ring) {
-        return Boolean.TRUE.equals(summon.ringFat.get(ring)) ? RING_TUBE.length : 1;
+        return stageCells(summon.ringStage.get(ring)).length;
     }
 
     /**
@@ -1139,11 +1390,12 @@ public final class BossArena {
         int slots = orbitSlotsFor(radius);
         int perSlot = cellsPerSlot(summon, ring);
         int slot = cellIndex / perSlot;
-        int[] tube = perSlot > 1 ? RING_TUBE[cellIndex % perSlot] : new int[]{0, 0};
+        int[] tube = stageCells(summon.ringStage.get(ring))[cellIndex % perSlot];
         double theta = (slot + 0.5D) / slots * Math.PI * 2.0D;
         double tiltRatio = Math.max(0.0D, Math.min(1.0D,
                 (radius - ORBIT_MIN_RADIUS) / (ORBIT_MAX_RADIUS - ORBIT_MIN_RADIUS)));
-        double tilt = Math.toRadians(ORBIT_MAX_TILT * tiltRatio);
+        // 离场地越远（半径越大）：角度越平（趋于水平）、高度越高
+        double tilt = Math.toRadians(ORBIT_MAX_TILT * (1.0D - tiltRatio));
         double yaw = Math.toRadians(Math.floorMod(arenaSeed(data) + ring * 77L, 360L));
         double tubeRadius = radius + tube[0];
         // 先绕 X 轴倾斜，再绕 Y 轴转向
@@ -1158,12 +1410,87 @@ public final class BossArena {
         double centerY = orbitCenterY(data) + (ratio - 0.5D) * RING_VERTICAL_SPAN;
         double arena = Double.isNaN(data.arenaY()) ? 64.0D : data.arenaY();
         double minY = arena + 8.0D;
-        double maxY = 300.0D;
+        double maxY = summon.ringTopY;
         centerY = Math.max(minY, Math.min(maxY, centerY));
         return new double[]{
                 data.siteX() + 0.5D + rx,
                 centerY + py + tube[1],
                 data.siteZ() + 0.5D + rz};
+    }
+
+    /** 末地：水晶打碎前预先建造 5 个半径 3 圆柱环的任务。 */
+    private static final class EndRingPrebuild {
+        final Summon summon = new Summon();
+        int ring;
+        int cell;
+
+        EndRingPrebuild() {
+            resetRings(summon);
+            for (int i = 0; i < summon.ringRadii.size(); i++) {
+                increaseRingStage(summon, i, 3);
+            }
+        }
+    }
+
+    /** 末地预建推进：每 tick 最多放 3000 块，由内向外把 5 个圆柱环建满。 */
+    private static void advanceEndRingPrebuild(ServerLevel level, BossArenaData data,
+                                               DivineBoss.Kind kind) {
+        EndRingPrebuild job = END_PREBUILDS.get(level.dimension());
+        if (job == null || kind != DivineBoss.Kind.HE) {
+            return;
+        }
+        int budget = 3000;
+        while (budget > 0 && job.ring < job.summon.ringRadii.size()) {
+            int capacity = job.summon.ringSlots.get(job.ring);
+            while (budget > 0 && job.cell < capacity) {
+                double[] pos = orbitPosition(job.summon, data, job.ring, job.cell);
+                BlockPos target = BlockPos.containing(pos[0], pos[1], pos[2]);
+                if (level.getBlockState(target).isAir()) {
+                    level.setBlock(target, endRingBlock(target, job.ring, job.cell), 2);
+                }
+                job.cell++;
+                budget--;
+            }
+            if (job.cell >= capacity) {
+                job.ring++;
+                job.cell = 0;
+            }
+        }
+        if (job.ring >= job.summon.ringRadii.size()) {
+            END_PREBUILDS.remove(level.dimension());
+            END_PREBUILT_READY.add(level.dimension());
+            LOGGER.info("[divinebeast] {} 末地圆环已在水晶打碎前建好（5 个圆柱环）",
+                    level.dimension().location());
+        }
+    }
+
+    /** 末地圆环的方块：末地石 / 末地石砖 / 紫珀 / 紫珀柱 / 紫颂植物 / 黑曜石 / 末地烛。 */
+    private static BlockState endRingBlock(BlockPos pos, int ring, int cell) {
+        long hash = pos.asLong() * 341873128712L
+                ^ ring * 132897987541L ^ cell * 2654435761L;
+        int index = (int) Math.floorMod(hash, (long) END_RING_PALETTE.length);
+        return END_RING_PALETTE[index].defaultBlockState();
+    }
+
+    /** 把末地预先建好的 5 个圆柱环登记为仪式的初始圆环（已满、不可再填）。 */
+    private static void adoptEndRings(BossArenaData data, Summon summon, DivineBoss.Kind kind) {
+        for (int ring = 0; ring < summon.ringRadii.size(); ring++) {
+            increaseRingStage(summon, ring, 3);
+            int capacity = summon.ringSlots.get(ring);
+            summon.ringUsed.set(ring, capacity);
+            for (int cell = 0; cell < capacity; cell++) {
+                double[] pos = orbitPosition(summon, data, ring, cell);
+                BlockPos target = BlockPos.containing(pos[0], pos[1], pos[2]);
+                summon.orbitCells.add(target);
+                summon.ringKeys.add(target.asLong());
+                BlockState state = END_RING_PALETTE[(int) Math.floorMod(
+                        target.asLong() ^ (ring * 31L) ^ cell, (long) END_RING_PALETTE.length)]
+                        .defaultBlockState();
+                if (isUsable(kind, state.getBlock())) {
+                    summon.usableCells.add(target);
+                }
+            }
+        }
     }
 
     /** 把有重力的方块换成没有重力的相似方块（沙子 → 砂岩、砂砾 → 圆石…）。 */
@@ -1249,10 +1576,15 @@ public final class BossArena {
             int x = job.columnsX[job.cursor];
             int z = job.columnsZ[job.cursor];
             job.cursor++;
-            BlockState state = takeOrbiterBlock(level, kind, summon, job.seed, x, job.y0, z);
+            // 点缀用的同心圆优先（不同材质），其余用底座材质
+            BlockState decor = decorBlock(kind, job.seed, job.centerX, job.centerZ, x, z);
+            BlockState state = decor != null ? decor
+                    : takeOrbiterBlock(level, kind, summon, job.seed, x, job.y0, z);
             // 场地厚度 5：同一列往下铺 5 层
             for (int layer = 0; layer < FLOOR_DEPTH; layer++) {
-                level.setBlock(new BlockPos(x, job.y0 - layer, z), state, 2);
+                BlockPos pos = new BlockPos(x, job.y0 - layer, z);
+                level.setBlock(pos, state, 2);
+                job.protectedKeys.add(pos.asLong());
             }
             emitAt(level, new BlockParticleOption(ParticleTypes.BLOCK, state),
                     x + 0.5D, job.y0 + 1.2D, z + 0.5D);
@@ -1343,6 +1675,7 @@ public final class BossArena {
                 int y = job.y0 + block.y();
                 int z = block.z();
                 level.setBlock(new BlockPos(x, y, z), pickBlock(kind, job.seed, x, y, z), 2);
+                job.protectedKeys.add(new BlockPos(x, y, z).asLong());
                 budget--;
             }
             return;
@@ -1364,6 +1697,8 @@ public final class BossArena {
             int z = job.centerZ + (int) Math.round(Math.sin(rad) * RADIUS);
             level.setBlock(new BlockPos(x, y, z), pickBlock(kind, job.seed, x, y, z), 2);
             level.setBlock(new BlockPos(x, job.y0, z), pickBlock(kind, job.seed, x, job.y0, z), 2);
+            job.protectedKeys.add(new BlockPos(x, y, z).asLong());
+            job.protectedKeys.add(new BlockPos(x, job.y0, z).asLong());
         }
     }
 
@@ -1429,43 +1764,71 @@ public final class BossArena {
     private record Ring(double radius, int sides, double speed, double phase, ParticleOptions particle) {
     }
 
-    /** 法阵由多道圆 + 三角形 + 四边形 + 五边形 + 六边形 + 八边形 + 十二边形叠成，正反双向旋转。 */
-    private static final List<Ring> RINGS = List.of(
-            new Ring(1.00D, 0, 0.10D, 0.0D, ParticleTypes.END_ROD),
-            new Ring(0.97D, 0, -0.08D, 0.3D, ParticleTypes.ENCHANT),
-            new Ring(0.90D, 6, 0.06D, 0.0D, ParticleTypes.END_ROD),
-            new Ring(0.80D, 3, -0.05D, 0.0D, ParticleTypes.ENCHANT),
-            new Ring(0.80D, 3, 0.05D, Math.PI / 3.0D, ParticleTypes.END_ROD),
-            new Ring(0.72D, 4, 0.07D, Math.PI / 4.0D, ParticleTypes.ENCHANT),
-            new Ring(0.62D, 5, -0.06D, 0.0D, ParticleTypes.END_ROD),
-            new Ring(0.52D, 8, 0.09D, 0.0D, ParticleTypes.ENCHANT),
-            new Ring(0.38D, 0, 0.14D, 0.0D, ParticleTypes.END_ROD),
-            new Ring(0.26D, 12, -0.12D, 0.0D, ParticleTypes.ENCHANT)
+    /** 「我」的法阵：圆 + 六边形 + 四边形 + 八边形 + 十二边形（全部停止旋转） */
+    private static final List<Ring> RINGS_SELF = List.of(
+            new Ring(1.00D, 0, 0.0D, 0.0D, ParticleTypes.END_ROD),
+            new Ring(0.90D, 6, 0.0D, 0.0D, ParticleTypes.ENCHANT),
+            new Ring(0.72D, 4, 0.0D, Math.PI / 4.0D, ParticleTypes.END_ROD),
+            new Ring(0.52D, 8, 0.0D, 0.0D, ParticleTypes.ENCHANT),
+            new Ring(0.26D, 12, 0.0D, 0.0D, ParticleTypes.END_ROD)
+    );
+    /** 「兽」的法阵：圆 + 正反两个三角 + 六边形（全部停止旋转） */
+    private static final List<Ring> RINGS_BEAST = List.of(
+            new Ring(1.00D, 0, 0.0D, 0.0D, ParticleTypes.END_ROD),
+            new Ring(0.85D, 3, 0.0D, 0.0D, ParticleTypes.ENCHANT),
+            new Ring(0.85D, 3, 0.0D, Math.PI, ParticleTypes.ENCHANT),
+            new Ring(0.60D, 6, 0.0D, 0.0D, ParticleTypes.END_ROD),
+            new Ring(0.30D, 0, 0.0D, 0.0D, ParticleTypes.END_ROD)
+    );
+    /** 「祂」的法阵：圆 + 十二边形 + 八边形 + 五边形 + 九边形（全部停止旋转） */
+    private static final List<Ring> RINGS_HE = List.of(
+            new Ring(1.00D, 0, 0.0D, 0.0D, ParticleTypes.END_ROD),
+            new Ring(0.93D, 12, 0.0D, 0.0D, ParticleTypes.ENCHANT),
+            new Ring(0.75D, 8, 0.0D, 0.0D, ParticleTypes.END_ROD),
+            new Ring(0.55D, 5, 0.0D, 0.0D, ParticleTypes.ENCHANT),
+            new Ring(0.35D, 9, 0.0D, 0.0D, ParticleTypes.END_ROD),
+            new Ring(0.20D, 0, 0.0D, 0.0D, ParticleTypes.ENCHANT)
     );
 
+    /** 三个 boss 的法阵形状各不相同。 */
+    private static List<Ring> ringsFor(DivineBoss.Kind kind) {
+        return switch (kind) {
+            case SELF -> RINGS_SELF;
+            case BEAST -> RINGS_BEAST;
+            case HE -> RINGS_HE;
+        };
+    }
+
+    /** 同一条线上相邻粒子的间距（必须小于粒子的可见半径，才能连成一条实线） */
+    private static final double PARTICLE_LINE_STEP = 1.0D;
+
     /**
-     * 法阵：圆 + 各种多边形，正反双向持续旋转。
+     * 法阵：按 boss 种类画不同形状，且<b>停止旋转</b>。
      *
-     * <p><b>密度</b>：每 tick 只画 1/3 的环，但每一环都按"约 3 格一个粒子"铺满整圈，
-     * 粒子有存活时间、又每 3 tick 重描一次，所以看上去是连成线的。
+     * <p><b>连续成线</b>：每 tick 只描 1/4 的环，但每环都按
+     * {@link #PARTICLE_LINE_STEP} 格一个粒子铺满，粒子存活期间相互重叠 → 看起来是连续实线。
      */
-    private static void emitCircle(ServerLevel level, BossArenaData data, int tick) {
+    private static void emitCircle(ServerLevel level, DivineBoss.Kind kind, BossArenaData data,
+                                   int tick) {
         double cx = data.siteX() + 0.5D;
         double cz = data.siteZ() + 0.5D;
         double cy = circleY(data);
-        for (int index = 0; index < RINGS.size(); index++) {
-            if (index % 3 != tick % 3) {
+        List<Ring> rings = ringsFor(kind);
+        for (int index = 0; index < rings.size(); index++) {
+            if (index % 4 != tick % 4) {
                 continue;   // 本 tick 只描这一组环
             }
-            Ring ring = RINGS.get(index);
+            Ring ring = rings.get(index);
             double radius = RADIUS * ring.radius();
-            double rotation = ring.phase() + tick * ring.speed();
+            double rotation = ring.phase();   // 不旋转
             if (ring.sides() <= 2) {
-                int points = Math.max(64, (int) Math.round(Math.PI * 2.0D * radius / 3.0D));
+                int points = Math.max(64,
+                        (int) Math.round(Math.PI * 2.0D * radius / PARTICLE_LINE_STEP));
                 emitCirclePoints(level, cx, cy, cz, radius, points, rotation, ring.particle());
             } else {
                 double perimeter = 2.0D * ring.sides() * radius * Math.sin(Math.PI / ring.sides());
-                int edgePoints = Math.max(10, (int) Math.round(perimeter / 3.0D / ring.sides()));
+                int edgePoints = Math.max(10,
+                        (int) Math.round(perimeter / PARTICLE_LINE_STEP / ring.sides()));
                 emitPolygonPoints(level, cx, cy, cz, radius, ring.sides(), edgePoints,
                         rotation, ring.particle());
             }
@@ -1500,30 +1863,73 @@ public final class BossArena {
         }
     }
 
-    /** 法阵由外向内消散（多层圆环一起收拢）。 */
-    private static void emitFadingCircle(ServerLevel level, BossArenaData data, int tick) {
-        if (tick % 2 != 0) {
-            return;
-        }
+    /**
+     * 法阵消散：粒子一边继续画线，一边<b>向 boss 旋转汇聚</b>（不再收向圆心）。
+     * 用 {@code progress} 把每个粒子从"环上的位置"插值到 boss 身上，并叠加一个旋转角。
+     */
+    private static void emitFadingCircle(ServerLevel level, DivineBoss.Kind kind, BossArenaData data,
+                                         int tick) {
         double cx = data.siteX() + 0.5D;
         double cz = data.siteZ() + 0.5D;
         double cy = circleY(data);
-        double shrink = 1.0D - tick / (double) FADE_TICKS;
-        if (shrink <= 0.0D) {
-            return;
-        }
-        for (Ring ring : RINGS) {
-            double radius = RADIUS * ring.radius() * shrink;
-            if (radius < 1.0D) {
-                continue;
-            }
-            double rotation = ring.phase() + tick * ring.speed() * 1.5D;
+        double[] boss = bossCenter(level, data);
+        double bx = boss == null ? cx : boss[0];
+        double by = boss == null ? cy : boss[1] + 1.0D;
+        double bz = boss == null ? cz : boss[2];
+        double progress = Math.min(1.0D, tick / (double) FADE_TICKS);
+        List<Ring> rings = ringsFor(kind);
+        for (int index = 0; index < rings.size(); index++) {
+            Ring ring = rings.get(index);
+            double radius = RADIUS * ring.radius();
+            double rotation = ring.phase() + progress * Math.PI * 2.0D;   // 边转边收
             if (ring.sides() <= 2) {
-                emitCirclePoints(level, cx, cy, cz, radius, 48, rotation, ring.particle());
+                int points = Math.max(32,
+                        (int) Math.round(Math.PI * 2.0D * radius / PARTICLE_LINE_STEP));
+                for (int i = 0; i < points; i++) {
+                    double angle = rotation + (i / (double) points) * Math.PI * 2.0D;
+                    double x = cx + Math.cos(angle) * radius;
+                    double z = cz + Math.sin(angle) * radius;
+                    emitAt(level, ring.particle(),
+                            x + (bx - x) * progress,
+                            cy + (by - cy) * progress,
+                            z + (bz - z) * progress);
+                }
             } else {
-                emitPolygonPoints(level, cx, cy, cz, radius, ring.sides(), 8, rotation, ring.particle());
+                double perimeter = 2.0D * ring.sides() * radius * Math.sin(Math.PI / ring.sides());
+                int edgePoints = Math.max(6,
+                        (int) Math.round(perimeter / PARTICLE_LINE_STEP / ring.sides()));
+                for (int side = 0; side < ring.sides(); side++) {
+                    double a0 = rotation + side * Math.PI * 2.0D / ring.sides();
+                    double a1 = rotation + (side + 1) * Math.PI * 2.0D / ring.sides();
+                    double x0 = cx + Math.cos(a0) * radius;
+                    double z0 = cz + Math.sin(a0) * radius;
+                    double x1 = cx + Math.cos(a1) * radius;
+                    double z1 = cz + Math.sin(a1) * radius;
+                    for (int i = 0; i < edgePoints; i++) {
+                        double t = i / (double) edgePoints;
+                        double x = x0 + (x1 - x0) * t;
+                        double z = z0 + (z1 - z0) * t;
+                        emitAt(level, ring.particle(),
+                                x + (bx - x) * progress,
+                                cy + (by - cy) * progress,
+                                z + (bz - z) * progress);
+                    }
+                }
             }
         }
+    }
+
+    /** 找到当前维度里本体 boss 的位置（供消散粒子汇聚用）。 */
+    private static double[] bossCenter(ServerLevel level, BossArenaData data) {
+        net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(
+                data.siteX() - RADIUS - 64.0D, level.getMinBuildHeight(), data.siteZ() - RADIUS - 64.0D,
+                data.siteX() + RADIUS + 64.0D, level.getMaxBuildHeight(), data.siteZ() + RADIUS + 64.0D);
+        for (DivineBoss boss : level.getEntitiesOfClass(DivineBoss.class, box)) {
+            if (!boss.isClone() && boss.isAlive()) {
+                return new double[]{boss.getX(), boss.getY(), boss.getZ()};
+            }
+        }
+        return null;
     }
 
     /**
@@ -1612,7 +2018,8 @@ public final class BossArena {
             budget--;
             int x = data.siteX() + dx;
             int z = data.siteZ() + dz;
-            BlockState want = pickBlock(kind, seed, x, y0, z);
+            BlockState decor = decorBlock(kind, seed, data.siteX(), data.siteZ(), x, z);
+            BlockState want = decor != null ? decor : pickBlock(kind, seed, x, y0, z);
             for (int layer = 0; layer < FLOOR_DEPTH; layer++) {
                 BlockPos pos = new BlockPos(x, y0 - layer, z);
                 if (level.getBlockState(pos).getBlock() != want.getBlock()) {
@@ -1863,10 +2270,15 @@ public final class BossArena {
         boolean rotationStopped;
         /** 连续失败次数（兜底也失败就放弃仪式，避免每 tick 报错） */
         int failures;
+        /** 圆环最高点（世界高度限制往下留余量；地狱可以贴到上限） */
+        int ringTopY = 300;
         /** 圆环半径列表：先建初始 5 个"一格方块"的细环，不够再加 3 格圆柱环，最后不均匀外扩 */
         final List<Double> ringRadii = new ArrayList<>();
         /** 每个环是不是"半径 3 的圆柱环"（false = 一格方块的细环） */
-        final List<Boolean> ringFat = new ArrayList<>();
+        final List<Integer> ringStage = new ArrayList<>();
+        /** 阶段 1 的加粗进度：管半径 1→2→3，每个半径由外向内逐个环加粗 */
+        int tubeStageCursor = 1;
+        int tubeRingCursor = -1;
         /** 环构建阶段：0 = 初始 5 细环；1 = 由外向内加 3 格圆柱环；2 = 不均匀构建 */
         int ringPhase;
         /** 阶段 1 里下一个要插环的间隙序号（0 = 最外一对） */
@@ -1912,6 +2324,11 @@ public final class BossArena {
         int clearY;
         /** 流体清扫进度：-1 = 还没开始 */
         int fluidCursor = -1;
+        /** 总清理进度：-1 = 还没开始 */
+        int cleanCursor = -1;
+        int cleanY;
+        /** 本次建造出来的方块（总清理时保留，其余一律清掉） */
+        final java.util.HashSet<Long> protectedKeys = new java.util.HashSet<>();
         /** 清除掉的水 / 岩浆数量（结束时把最多的那种铺到最外圈） */
         int waterCleared;
         int lavaCleared;
