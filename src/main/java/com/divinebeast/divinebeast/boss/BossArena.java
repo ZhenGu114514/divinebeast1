@@ -115,8 +115,8 @@ public final class BossArena {
     private static final double ORBIT_HEIGHT_JITTER = 6.0D;
     /** 每个环的方块厚度：沿环法线方向叠几层 */
     private static final int ORBIT_THICKNESS = 2;
-    /** 最外环的倾斜角（度）：内环按半径比例从 0 过渡到它 */
-    private static final double ORBIT_MAX_TILT = 28.0D;
+    /** 倾斜角固定为 0：圆环不再带倾斜（保留公式，方便以后想调回来） */
+    private static final double ORBIT_MAX_TILT = 0.0D;
     /** 「无中生有」：每吸收 1 块，就在环上补足这么多块（全部复制同一个方块，保持与吸上来的完全一致） */
     private static final int ORBIT_MULTIPLIER = 20;
     /** 开场最少造这么多块，保证 5 个环都成形 */
@@ -338,11 +338,12 @@ public final class BossArena {
         }
     }
 
-    /** 完成后的常规维护：每 20 秒补齐场地。 */
+    /** 完成后的常规维护：每 20 秒补齐场地 + 每 2 秒检查圆环中心水晶。 */
     private static void tickDone(ServerLevel level, DivineBoss.Kind kind, BossArenaData data) {
         if (!anyPlayerNear(level, data)) {
             return;
         }
+        tickRingCrystal(level, data);
         if (level.getGameTime() % REFILL_INTERVAL_TICKS == 0) {
             REFILLS.put(level.dimension(), new RefillJob());
         }
@@ -542,6 +543,8 @@ public final class BossArena {
                     data.setSpawned(true);
                     data.setPhase(PHASE_DONE);
                     SUMMONS.remove(level.dimension());
+                    // 召唤结束：在圆环中心放一颗末影水晶
+                    spawnRingCrystal(level, data);
                 }
             }
         } catch (Throwable t) {
@@ -579,7 +582,7 @@ public final class BossArena {
         while (budget-- > 0 && job.clearCursor < job.columnsX.length) {
             BlockPos pos = new BlockPos(job.columnsX[job.clearCursor], job.clearY,
                     job.columnsZ[job.clearCursor]);
-            if (!level.getBlockState(pos).isAir()) {
+            if (!level.getBlockState(pos).isAir() && !summon.ringKeys.contains(pos.asLong())) {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
             }
             job.clearY--;
@@ -617,8 +620,21 @@ public final class BossArena {
                                     Summon summon) {
         // 先确定台面高度：圆环高度取"法阵与场地正中间"，高度不知道就会算错位置
         prepareJob(level, data, summon);
+        // 清掉上一轮仪式留在圆环中心的水晶
+        double cy = orbitCenterY(data);
+        if (!Double.isNaN(cy)) {
+            net.minecraft.world.phys.AABB crystalBox = new net.minecraft.world.phys.AABB(
+                    data.siteX() - 2.0D, cy - 3.0D, data.siteZ() - 2.0D,
+                    data.siteX() + 3.0D, cy + 3.0D, data.siteZ() + 3.0D);
+            for (net.minecraft.world.entity.boss.enderdragon.EndCrystal old
+                    : level.getEntitiesOfClass(
+                            net.minecraft.world.entity.boss.enderdragon.EndCrystal.class, crystalBox)) {
+                old.discard();
+            }
+        }
         clearRings(level, data, summon);
         summon.orbitCells.clear();
+        summon.ringKeys.clear();
         summon.usableCells.clear();
         summon.pendingRing.clear();
         resetRings(summon);
@@ -749,9 +765,8 @@ public final class BossArena {
             int blockY = job.clearY;
             BlockPos pos = new BlockPos(x, blockY, z);
             BlockState state = level.getBlockState(pos);
-            if (!state.isAir()) {
+            if (!state.isAir() && !summon.ringKeys.contains(pos.asLong())) {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
-                // 记录清掉的水 / 岩浆（结束时铺到最外圈）
                 if (state.is(Blocks.WATER)) {
                     job.waterCleared++;
                 } else if (state.is(Blocks.LAVA)) {
@@ -784,7 +799,8 @@ public final class BossArena {
 
     /**
      * 清除过程中如果清掉了流体（水 / 岩浆），就在结束时把清掉<b>最多</b>的那种流体
-     * <b>铺满最外侧的圆环</b>：每一格都放流体源，于是在空中形成一圈会往下流的流体瀑布。
+     * <b>铺在最外侧圆环的方块上面</b>（一层流体、压在环的顶上，不替换环本身的方块）：
+     * 于是外面的方块环上方多出一圈流体，往下流成瀑布。
      */
     private static void fillOuterRingWithFluid(ServerLevel level, DivineBoss.Kind kind,
                                                BossArenaData data, Summon summon, Job job) {
@@ -798,25 +814,15 @@ public final class BossArena {
         }
         double radius = summon.ringRadii.get(outer);
         int slots = Math.max(12, (int) Math.round(Math.PI * 2.0D * radius));
+        // 放在最外环"最上面一层方块之上 1 格"，不替换原有的环方块
         for (int slot = 0; slot < slots; slot++) {
-            for (int layer = 0; layer < ORBIT_THICKNESS; layer++) {
-                double[] pos = orbitPosition(summon, data, outer, slot, layer);
-                BlockPos target = BlockPos.containing(pos[0], pos[1], pos[2]);
+            double[] top = orbitPosition(summon, data, outer, slot, ORBIT_THICKNESS - 1);
+            BlockPos target = BlockPos.containing(top[0], top[1] + 1.0D, top[2]);
+            if (level.getBlockState(target).isAir()) {
                 level.setBlock(target, fluid.defaultBlockState(), 2);
-                summon.orbitCells.remove(target);
             }
         }
-        // 外圈已经被流体占满：以后不再往上放方块
-        summon.ringUsed.set(outer, summon.ringSlots.get(outer));
-        // 外圈原来的方块被流体替换了，重新整理"能用来铺地"的方块队列
-        summon.usableCells.clear();
-        for (BlockPos pos : summon.orbitCells) {
-            BlockState state = level.getBlockState(pos);
-            if (!state.isAir() && isUsable(kind, state.getBlock())) {
-                summon.usableCells.add(pos);
-            }
-        }
-        LOGGER.info("[divinebeast] {} 清除了 {} 格水 / {} 格岩浆 → 最外圈（半径 {}）铺满{}",
+        LOGGER.info("[divinebeast] {} 清除了 {} 格水 / {} 格岩浆 → 最外圈（半径 {}）方块上方铺满{}",
                 level.dimension().location(), job.waterCleared, job.lavaCleared,
                 (int) radius, fluid == Blocks.WATER ? "水" : "岩浆");
     }
@@ -953,6 +959,7 @@ public final class BossArena {
         }
         level.setBlock(target, state, 2);
         summon.orbitCells.add(target);
+        summon.ringKeys.add(target.asLong());
         if (isUsable(kind, state.getBlock())) {
             summon.usableCells.add(target);
         }
@@ -1085,6 +1092,42 @@ public final class BossArena {
         return (circle + arena) / 2.0D;
     }
 
+    /** 在圆环中心（法阵与场地正中间）放置一颗末影水晶。 */
+    private static void spawnRingCrystal(ServerLevel level, BossArenaData data) {
+        double x = data.siteX() + 0.5D;
+        double y = orbitCenterY(data);
+        double z = data.siteZ() + 0.5D;
+        if (Double.isNaN(y)) {
+            return;
+        }
+        net.minecraft.world.entity.boss.enderdragon.EndCrystal crystal =
+                new net.minecraft.world.entity.boss.enderdragon.EndCrystal(level, x, y, z);
+        crystal.setShowBottom(false);
+        level.addFreshEntity(crystal);
+        LOGGER.info("[divinebeast] {} 圆环中心已放置末影水晶（{}, {}, {}）",
+                level.dimension().location(), (int) x, (int) y, (int) z);
+    }
+
+    /** 圆环中心的水晶每 2 秒（40 tick）检测一次，被破坏/消失就立刻重新放回去。 */
+    private static void tickRingCrystal(ServerLevel level, BossArenaData data) {
+        if (level.getGameTime() % 40L != 0L) {
+            return;
+        }
+        double x = data.siteX() + 0.5D;
+        double y = orbitCenterY(data);
+        double z = data.siteZ() + 0.5D;
+        if (Double.isNaN(y)) {
+            return;
+        }
+        net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(
+                x - 3.0D, y - 3.0D, z - 3.0D, x + 3.0D, y + 3.0D, z + 3.0D);
+        if (!level.getEntitiesOfClass(
+                net.minecraft.world.entity.boss.enderdragon.EndCrystal.class, box).isEmpty()) {
+            return;
+        }
+        spawnRingCrystal(level, data);
+    }
+
     /**
      * 浇注一 tick：台面按"由中心向外"铺开；每一列优先消耗空中圆环里<b>能用来做场地的方块</b>
      * （调色板里的完整方块），不够就用调色板随机补一块（等效于"合成"）。
@@ -1128,6 +1171,7 @@ public final class BossArena {
             }
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
             summon.orbitCells.remove(pos);
+            summon.ringKeys.remove(pos.asLong());
             return state;
         }
         return pickBlock(kind, seed, x, y, z);
@@ -1168,6 +1212,7 @@ public final class BossArena {
             }
         }
         summon.orbitCells.clear();
+        summon.ringKeys.clear();
         summon.usableCells.clear();
         summon.pendingRing.clear();
         resetRings(summon);
@@ -1722,6 +1767,8 @@ public final class BossArena {
         final List<Integer> ringSlots = new ArrayList<>();
         /** 空中圆环上的真实方块坐标（实测 setBlock 放置，不用实体） */
         final List<BlockPos> orbitCells = new ArrayList<>();
+        /** 圆环方块的快速索引（吸收法阵清场时不能把它们也清掉） */
+        final java.util.HashSet<Long> ringKeys = new java.util.HashSet<>();
         /** 圆环里"能用来做场地"的方块，浇筑时按顺序消耗 */
         final java.util.ArrayDeque<BlockPos> usableCells = new java.util.ArrayDeque<>();
         /** 已经被吸收、但还没出现在圆环上的方块（光束散了才抵达） */
