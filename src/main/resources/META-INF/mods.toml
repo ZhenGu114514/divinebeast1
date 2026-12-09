@@ -4,7 +4,7 @@ license = "All rights reserved"
 
 [[mods]]
 modId = "divinebeast"
-version = "1.7.24"
+version = "1.7.26"
 displayName = "Divine & Beast 祂"
 authors = "divinebeast"
 description = """
@@ -19,12 +19,15 @@ description = """
 · 真者祂：创造式飞行、免疫虚空与 /kill、攻击附加真伤与虚空伤害、光之领域范围伤害、
   脑后星环、万法附魔、蹈水履火（在水与岩浆中视野不受遮挡且移速不降低）等
 · 击败末影龙 / 凋灵可分别获得「时刻」与「法则」饰品；另有可重复的绿宝石兑换任务
-· 中立 boss：『我』『兽』『祂』分别只在主世界 / 地狱 / 末地出现，位于距世界中心 1000 格外，
-  降临时清空半径 100 格上方的全部方块，地面用各自材质的完整砖块随机混铺
-  （主世界：石砖/闪长岩/安山岩/深板岩系；地狱：下界砖+石英系；末地：末地石砖+紫珀），
-  并在半径 50~100 的环带里由内向外刺出 14~24 根高低粗细各异的同材质尖刺，每 20 秒补齐场内缺失的方块；
-  被玩家攻击前完全不动，可用 绿宝石 / 熟猪排 / 泥土 与它们交易，50 格内的敌对生物会被推开（另有刷怪蛋）；
-  第一次被击败之后它会进入「交易形态」：不会攻击、也不会受到任何攻击，只能与它交易
+· 中立 boss：『我』『兽』『祂』分别只在主世界 / 地狱 / 末地出现，位于距世界中心 1000 格外；
+  玩家靠近后会在坐标点上方 300 格高空生成一枚末影水晶（地狱为上方基岩上三格），打碎它即触发召唤仪式：
+  300 格高处展开由圆 / 三角形 / 四边形 / 五边形 / 六边形 / 八边形 / 十二边形叠成、正反双向旋转的法阵，
+  粒子喷流清空半径 100 格的场地，随后中心 10×10 像瀑布一样倾下材料、由内向外铺满整片场地
+  （主世界石砖/闪长岩/安山岩/深板岩系；地狱下界砖+石英系；末地末地石砖+紫珀），
+  再升起半径 5 的粒子光柱并让屏幕抖动，生成 boss 与 48~72 根底部着地、尖端朝上的圆锥尖刺；
+  10 秒后光柱结束、再过 5 秒法阵由外向内消散，最后全屏打出白色大字。
+  场地每 20 秒自动补齐缺失方块；boss 被玩家攻击前完全不动，可用 绿宝石 / 熟猪排 / 泥土 交易，
+  50 格内敌对生物会被推开（另有刷怪蛋）；第一次被击败后进入「交易形态」：不攻击也不受攻击，只能交易
 
 前置：需要 Curios API（1.20.1）。未安装时物品照常存在与合成，但所有槽位与效果关闭。
 可选：安装 FTB Quests 后会自动向任务书注入本模组的饰品图鉴章节（含按键说明与注意事项）。
@@ -50,12 +53,17 @@ The Beast — each paired with 12 Moments / 12 Laws that lift its curses one by 
 · Slaying the Ender Dragon / the Wither drops Moment / Law trinkets; repeatable
   emerald-for-reward quests are also included
 · Neutral bosses: I / Beast / He appear only in the Overworld / Nether / End, 1000+
-  blocks from the world origin. Each summon clears every block above a 200-block-wide
-  arena and floors it with a random mix of full blocks (Overworld: stone brick /
-  diorite / andesite / deepslate family; Nether: nether brick + quartz family;
-  End: end stone brick + purpur), shoots 14-24 random spikes of the same blocks
-  outward within the 50-100 block band, and refills any missing arena blocks
-  every 20 seconds.
+  blocks from the world origin. Approaching one spawns an End Crystal 300 blocks up
+  (Nether: 3 blocks above the top bedrock); shattering it starts the summoning ritual:
+  a rotating magic circle made of circles / triangles / quadrilaterals / pentagons /
+  hexagons / octagons / dodecagons (both directions) unfolds high above, particle jets
+  clear a 200-block-wide arena, a 10x10 material waterfall then pours the floor outward
+  from the centre (Overworld: stone brick / diorite / andesite / deepslate family;
+  Nether: nether brick + quartz family; End: end stone brick + purpur), a dense
+  radius-5 particle pillar rises with screen shake while the boss and 48-72 upward
+  cones (base on the ground, tip up) are summoned. The pillar lasts 10s, the circle
+  fades inward over the next 5s, and finally a huge white title fills every screen.
+  Missing arena blocks are refilled every 20 seconds.
   It never moves until a player hits it, trades for emeralds / cooked porkchops /
   dirt, and pushes hostiles within 50 blocks away (spawn eggs are included).
   After its FIRST defeat it becomes a trading-only form: it no longer attacks and
