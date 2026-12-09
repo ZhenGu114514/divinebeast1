@@ -704,7 +704,8 @@ public final class BossArena {
         double limit = PARTICLE_RANGE * PARTICLE_RANGE;
         for (ServerPlayer player : level.players()) {
             if (player.distanceToSqr(x, y, z) <= limit) {
-                level.sendParticles(player, particle, x, y, z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
+                // 注意：单人版 sendParticles 的第三个参数是 boolean force（跳过距离裁剪），不能省
+                level.sendParticles(player, particle, true, x, y, z, 1, 0.0D, 0.0D, 0.0D, 0.0D);
             }
         }
     }
