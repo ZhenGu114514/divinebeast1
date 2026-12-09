@@ -96,12 +96,17 @@ public final class BossArena {
     private static final int ABSORB_EXAMINE_PER_TICK = 20000;
     /** 每 tick 最多打出的粒子束数量（每束对应一个消失的方块，超出只记录不画） */
     private static final int BEAM_MAX_PER_TICK = 8;
-    /** 法阵上空最多保留多少块悬浮方块（超过上限的方块直接消失，避免卡服） */
-    private static final int ORBIT_CAP = 360;
-    /** 悬浮方块分成几个圆环 */
-    private static final int ORBIT_RINGS = 3;
-    /** 悬浮方块在法阵上方多少格 */
-    private static final double ORBIT_Y_OFFSET = 10.0D;
+    /** 悬浮方块不设上限；如需限流把这里改回一个正整数即可 */
+    private static final int ORBIT_CAP = Integer.MAX_VALUE;
+    /** 圆环数量：半径从 25 起，环心间隔 9 格（环管半径 2，所以两环最近方块之间正好 5 格） */
+    private static final int ORBIT_RINGS = 9;
+    private static final double ORBIT_MIN_RADIUS = 25.0D;
+    /** 相邻两环的"环心"间隔：9 = 5 格间隙 + 两侧各 2 格的环管半径 */
+    private static final double ORBIT_RING_GAP = 9.0D;
+    /** 每个环的横截面半径（方块在径向 / 竖直方向的抖动范围） */
+    private static final double ORBIT_TUBE_RADIUS = 2.0D;
+    /** 每个圆环整体高度的上下抖动幅度（格）——所以各环高度不一 */
+    private static final double ORBIT_HEIGHT_JITTER = 6.0D;
 
     // ---- 施工预算 ----
     private static final int CHUNKS_PER_TICK = 1;
@@ -113,12 +118,12 @@ public final class BossArena {
 
     // ---- 尖刺：底部着地、尖端朝上的圆锥，散布在半径 50~100 的环带里 ----
     private static final double SPIKE_INNER_RADIUS = 50.0D;
-    private static final int SPIKE_MIN_COUNT = 48;
-    private static final int SPIKE_MAX_COUNT = 72;
-    private static final double SPIKE_MIN_BASE_RADIUS = 1.5D;
-    private static final double SPIKE_MAX_BASE_RADIUS = 4.5D;
-    private static final int SPIKE_MIN_HEIGHT = 4;
-    private static final int SPIKE_MAX_HEIGHT = 16;
+    private static final int SPIKE_MIN_COUNT = 80;
+    private static final int SPIKE_MAX_COUNT = 140;
+    private static final double SPIKE_MIN_BASE_RADIUS = 2.0D;
+    private static final double SPIKE_MAX_BASE_RADIUS = 6.0D;
+    private static final int SPIKE_MIN_HEIGHT = 6;
+    private static final int SPIKE_MAX_HEIGHT = 24;
 
     /** 非地狱维度：末影水晶固定生成的高度（"300 格高"） */
     private static final int CRYSTAL_HEIGHT = 300;
@@ -336,18 +341,24 @@ public final class BossArena {
     }
 
     /**
-     * 水晶所在高度：<b>主世界 / 末地固定 300 格高</b>；地狱取"上方基岩上三格"（下界除外）。
+     * 水晶所在高度：主世界 / 末地固定 <b>300 格高</b>。
+     * 地狱：Java 版可以在地狱基岩层上方放置实体，所以同样放到"建筑上限附近"
+     * （通常 254 格），同时保证不低于顶层基岩之上三格。
      */
     private static int crystalY(ServerLevel level, int x, int z) {
-        if (Level.NETHER.equals(level.dimension())) {
-            for (int y = level.getMaxBuildHeight() - 2; y > level.getMinBuildHeight(); y--) {
-                if (level.getBlockState(new BlockPos(x, y, z)).is(Blocks.BEDROCK)) {
-                    return y + 3;
-                }
-            }
-            return 124;
+        int limit = level.getMaxBuildHeight() - 2;
+        int target = Math.min(CRYSTAL_HEIGHT, limit);
+        if (!Level.NETHER.equals(level.dimension())) {
+            return target;
         }
-        return Math.min(CRYSTAL_HEIGHT, level.getMaxBuildHeight() - 2);
+        int ceiling = level.getMinBuildHeight();
+        for (int y = limit; y > level.getMinBuildHeight(); y--) {
+            if (level.getBlockState(new BlockPos(x, y, z)).is(Blocks.BEDROCK)) {
+                ceiling = y;
+                break;
+            }
+        }
+        return Math.min(limit, Math.max(ceiling + 3, target));
     }
 
     /** 等水晶被打碎；一旦消失就开启仪式。 */
@@ -419,7 +430,9 @@ public final class BossArena {
                     emitCircle(level, data, summon.timer);
                     emitPillar(level, data, summon.timer);
                     advanceSpikes(level, kind, data, summon);
-                    if (++summon.timer >= PILLAR_TICKS) {
+                    summon.timer++;
+                    // 法阵必须等 boss 真正召出来之后才开始消散
+                    if (summon.timer >= PILLAR_TICKS && summon.bossSpawned) {
                         summon.stage = STAGE_FADE;
                         summon.timer = 0;
                     }
@@ -532,8 +545,8 @@ public final class BossArena {
 
     /**
      * 吸收一 tick：法阵中心向下打粒子束，<b>每束让一块方块消失</b>，而且越来越快
-     * （第 1 tick 消 1 块，之后每 10 tick 多消 1 块）；消失的方块被传送到法阵上方约
-     * {@link #ORBIT_Y_OFFSET} 格的圆环上悬浮（最多 {@link #ORBIT_CAP} 块）。
+     * （第 1 tick 消 1 块，之后每 10 tick 多消 1 块）；从<b>最中心、最高处</b>开始消。
+     * 消失的方块会被送到"法阵与场地中间高度"的圆环上悬浮（不设上限）。
      *
      * @return true = 整个场地已经扫描并吸收完毕
      */
@@ -544,9 +557,11 @@ public final class BossArena {
         }
         Job job = summon.job;
         int maxY = level.getMaxBuildHeight() - 1;
+        int minY = job.y0 + 1;
+        // 从"最中心、最高处"开始消：列已经按离中心的距离排好，每列从最高往下消
         if (job.clearCursor < 0) {
             job.clearCursor = 0;
-            job.clearY = job.y0 + 1;
+            job.clearY = maxY;
         }
         int rate = 1 + summon.timer / 10;
         int cleared = 0;
@@ -563,10 +578,10 @@ public final class BossArena {
                 cleared++;
             }
             examined++;
-            job.clearY++;
-            if (job.clearY > maxY) {
+            job.clearY--;
+            if (job.clearY < minY) {
                 job.clearCursor++;
-                job.clearY = job.y0 + 1;
+                job.clearY = maxY;
             }
         }
         emitBeams(level, data, cleared);
@@ -592,18 +607,19 @@ public final class BossArena {
         }
     }
 
-    /** 把一个刚消失的方块丢到法阵上方的圆环上（超过上限就不再保留实体）。 */
+    /** 把一个刚消失的方块丢到"法阵与场地中间高度"的圆环上（不设上限）。 */
     private static void spawnOrbiter(ServerLevel level, BossArenaData data, Summon summon,
                                      BlockState state) {
         if (summon.orbiters.size() >= ORBIT_CAP) {
             return;
         }
         int index = summon.orbiters.size();
-        double angle = index * (Math.PI * 2.0D / (ORBIT_CAP / (double) ORBIT_RINGS));
+        // 黄金角：不管最终多少块，都会沿圆周均匀铺开
+        double angle = index * 2.399963229728653D % (Math.PI * 2.0D);
         net.minecraft.world.entity.item.FallingBlockEntity entity =
                 net.minecraft.world.entity.item.FallingBlockEntity.fall(level,
                         BlockPos.containing(data.siteX() + 0.5D,
-                                circleY(data) + ORBIT_Y_OFFSET, data.siteZ() + 0.5D), state);
+                                orbitCenterY(data), data.siteZ() + 0.5D), state);
         entity.setNoGravity(true);
         entity.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         level.addFreshEntity(entity);
@@ -611,32 +627,43 @@ public final class BossArena {
         summon.orbitAngles.add(angle);
     }
 
-    /** 圆环：不同环不同半径、正反自转；浇注阶段整圈一边转一边缓缓下降。 */
+    /** 悬浮方块圆环的中心高度：取法阵与场地的正中间。 */
+    private static double orbitCenterY(BossArenaData data) {
+        double circle = circleY(data);
+        double arena = Double.isNaN(data.arenaY()) ? 64.0D : data.arenaY();
+        return (circle + arena) / 2.0D;
+    }
+
+    /**
+     * 圆环：共 {@link #ORBIT_RINGS} 个环，半径从 {@link #ORBIT_MIN_RADIUS} 格起、
+     * 每环 +{@link #ORBIT_RING_GAP} 格向外扩大到 95 格；相邻环转向相反，
+     * 每环高度再各自抖动（所以高度不一）。
+     */
     private static void updateOrbit(ServerLevel level, BossArenaData data, Summon summon,
                                     boolean descending) {
         if (summon.rotationStopped || summon.orbiters.isEmpty()) {
             return;
         }
-        double centerY = circleY(data) + ORBIT_Y_OFFSET;
-        if (descending) {
-            double floorY = (Double.isNaN(data.arenaY()) ? 64.0D : data.arenaY()) + 20.0D;
-            double t = Math.min(1.0D, summon.timer / 200.0D);
-            centerY += (floorY - centerY) * t;
-        }
         double cx = data.siteX() + 0.5D;
         double cz = data.siteZ() + 0.5D;
+        double centerY = orbitCenterY(data);
         for (int i = 0; i < summon.orbiters.size(); i++) {
             net.minecraft.world.entity.item.FallingBlockEntity entity = summon.orbiters.get(i);
             if (entity == null || entity.isRemoved()) {
                 continue;
             }
             int ring = i % ORBIT_RINGS;
-            double radius = RADIUS * (0.95D - ring * 0.17D);
-            double spin = (ring % 2 == 0 ? 1.0D : -1.0D) * 0.035D;
+            double radius = ORBIT_MIN_RADIUS + ring * ORBIT_RING_GAP;
+            double spin = (ring % 2 == 0 ? 1.0D : -1.0D) * (0.02D + ring * 0.001D);
             double angle = summon.orbitAngles.get(i) + spin * summon.clock;
-            entity.setPos(cx + Math.cos(angle) * radius,
-                    centerY + ring * 1.6D,
-                    cz + Math.sin(angle) * radius);
+            // 横截面半径 2：径向与竖直方向各抖 ±2 格，把圆环填成"管状"
+            double radialOffset = ((i * 7) % 5 - 2) / 2.0D * ORBIT_TUBE_RADIUS;
+            double verticalOffset = ((i * 11) % 5 - 2) / 2.0D * ORBIT_TUBE_RADIUS;
+            double ringJitter = ((ring * 7) % 13 - 6) / 6.0D * ORBIT_HEIGHT_JITTER;
+            double actualRadius = radius + radialOffset;
+            entity.setPos(cx + Math.cos(angle) * actualRadius,
+                    centerY + ringJitter + verticalOffset,
+                    cz + Math.sin(angle) * actualRadius);
             entity.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         }
     }
@@ -839,21 +866,31 @@ public final class BossArena {
             new Ring(0.26D, 12, -0.12D, 0.0D, ParticleTypes.ENCHANT)
     );
 
-    /** 法阵：圆 + 各种多边形，正反双向持续旋转。 */
+    /**
+     * 法阵：圆 + 各种多边形，正反双向持续旋转。
+     *
+     * <p><b>密度</b>：每 tick 只画 1/3 的环，但每一环都按"约 3 格一个粒子"铺满整圈，
+     * 粒子有存活时间、又每 3 tick 重描一次，所以看上去是连成线的。
+     */
     private static void emitCircle(ServerLevel level, BossArenaData data, int tick) {
-        if (tick % 2 != 0) {
-            return;
-        }
         double cx = data.siteX() + 0.5D;
         double cz = data.siteZ() + 0.5D;
         double cy = circleY(data);
-        for (Ring ring : RINGS) {
+        for (int index = 0; index < RINGS.size(); index++) {
+            if (index % 3 != tick % 3) {
+                continue;   // 本 tick 只描这一组环
+            }
+            Ring ring = RINGS.get(index);
             double radius = RADIUS * ring.radius();
             double rotation = ring.phase() + tick * ring.speed();
             if (ring.sides() <= 2) {
-                emitCirclePoints(level, cx, cy, cz, radius, 40, rotation, ring.particle());
+                int points = Math.max(64, (int) Math.round(Math.PI * 2.0D * radius / 3.0D));
+                emitCirclePoints(level, cx, cy, cz, radius, points, rotation, ring.particle());
             } else {
-                emitPolygonPoints(level, cx, cy, cz, radius, ring.sides(), 6, rotation, ring.particle());
+                double perimeter = 2.0D * ring.sides() * radius * Math.sin(Math.PI / ring.sides());
+                int edgePoints = Math.max(10, (int) Math.round(perimeter / 3.0D / ring.sides()));
+                emitPolygonPoints(level, cx, cy, cz, radius, ring.sides(), edgePoints,
+                        rotation, ring.particle());
             }
         }
     }
@@ -905,9 +942,9 @@ public final class BossArena {
             }
             double rotation = ring.phase() + tick * ring.speed() * 1.5D;
             if (ring.sides() <= 2) {
-                emitCirclePoints(level, cx, cy, cz, radius, 24, rotation, ring.particle());
+                emitCirclePoints(level, cx, cy, cz, radius, 48, rotation, ring.particle());
             } else {
-                emitPolygonPoints(level, cx, cy, cz, radius, ring.sides(), 4, rotation, ring.particle());
+                emitPolygonPoints(level, cx, cy, cz, radius, ring.sides(), 8, rotation, ring.particle());
             }
         }
     }
