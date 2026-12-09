@@ -96,17 +96,23 @@ public final class BossArena {
     private static final int ABSORB_EXAMINE_PER_TICK = 20000;
     /** 每 tick 最多打出的粒子束数量（每束对应一个消失的方块，超出只记录不画） */
     private static final int BEAM_MAX_PER_TICK = 8;
-    /** 悬浮方块不设上限；如需限流把这里改回一个正整数即可 */
-    private static final int ORBIT_CAP = Integer.MAX_VALUE;
-    /** 圆环数量：半径从 25 起，环心间隔 9 格（环管半径 2，所以两环最近方块之间正好 5 格） */
-    private static final int ORBIT_RINGS = 9;
+    /** 悬浮方块数量上限（实体太多会卡服；900 已经足够密） */
+    private static final int ORBIT_CAP = 900;
+    /** 至少 5 个环；方块够的话会自动多造几个环（上限 12） */
+    private static final int ORBIT_MIN_RINGS = 5;
+    private static final int ORBIT_MAX_RINGS = 12;
+    /** 每多这么多块方块，就多造一个环 */
+    private static final int ORBIT_BLOCKS_PER_RING = 60;
     private static final double ORBIT_MIN_RADIUS = 25.0D;
-    /** 相邻两环的"环心"间隔：9 = 5 格间隙 + 两侧各 2 格的环管半径 */
-    private static final double ORBIT_RING_GAP = 9.0D;
+    private static final double ORBIT_MAX_RADIUS = 100.0D;
     /** 每个环的横截面半径（方块在径向 / 竖直方向的抖动范围） */
     private static final double ORBIT_TUBE_RADIUS = 2.0D;
     /** 每个圆环整体高度的上下抖动幅度（格）——所以各环高度不一 */
     private static final double ORBIT_HEIGHT_JITTER = 6.0D;
+    /** 「无中生有」：每吸收 1 块方块，就在圆环上补足这么多块（第 1 块是真的，其余是造出来的） */
+    private static final int ORBIT_MULTIPLIER = 20;
+    /** 开场先造这么多块，保证无论吸收到多少（甚至 0 块）都至少能看到 5 个环 */
+    private static final int ORBIT_BASE_FILL = 200;
 
     // ---- 施工预算 ----
     private static final int CHUNKS_PER_TICK = 1;
@@ -146,6 +152,20 @@ public final class BossArena {
     };
     private static final Block[] HE_PALETTE = {
             Blocks.END_STONE_BRICKS, Blocks.PURPUR_BLOCK, Blocks.PURPUR_PILLAR
+    };
+
+    /** 「我」：这些基材可以合成成石砖 / 深板岩砖 / 磨制闪长岩等 */
+    private static final Block[] SELF_SOURCES = {
+            Blocks.STONE, Blocks.COBBLESTONE, Blocks.DEEPSLATE, Blocks.COBBLED_DEEPSLATE,
+            Blocks.DIORITE, Blocks.ANDESITE, Blocks.GRANITE, Blocks.TUFF
+    };
+    /** 「兽」：下界岩 → 下界砖，下界石英矿 → 石英 */
+    private static final Block[] BEAST_SOURCES = {
+            Blocks.NETHERRACK, Blocks.NETHER_QUARTZ_ORE, Blocks.SOUL_SAND, Blocks.SOUL_SOIL
+    };
+    /** 「祂」：末地石 → 末地石砖 */
+    private static final Block[] HE_SOURCES = {
+            Blocks.END_STONE, Blocks.OBSIDIAN
     };
 
     /** 施工 / 仪式进度（内存态，丢失后从头重来，结果幂等） */
@@ -397,12 +417,14 @@ public final class BossArena {
                     if (++summon.timer >= INTRO_TICKS) {
                         summon.stage = STAGE_ABSORB;
                         summon.timer = 0;
-                        beginAbsorb(level, data, summon);
+                        beginAbsorb(level, kind, data, summon);
                     }
                 }
                 case STAGE_ABSORB -> {
                     emitCircle(level, data, summon.timer);
                     boolean scanned = absorbTick(level, kind, data, summon);
+                    // 方块越多，环就越多
+                    summon.ringCount = ringCountFor(summon.orbiters.size());
                     updateOrbit(level, data, summon, false);
                     summon.timer++;
                     summon.clock++;
@@ -467,9 +489,10 @@ public final class BossArena {
 
     /**
      * 吸收阶段开始：清掉上一次仪式可能遗留的悬浮方块（例如中途重启服务器留下的），
-     * 并把 "法阵中心向下打光束" 的开场记一次日志。
+     * 并先"造"一批方块把圆环填起来 —— 这样即使场地上一块都吸不到，也至少有 5 个环。
      */
-    private static void beginAbsorb(ServerLevel level, BossArenaData data, Summon summon) {
+    private static void beginAbsorb(ServerLevel level, DivineBoss.Kind kind, BossArenaData data,
+                                    Summon summon) {
         net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(
                 data.siteX() - RADIUS, 0.0D, data.siteZ() - RADIUS,
                 data.siteX() + RADIUS, level.getMaxBuildHeight(), data.siteZ() + RADIUS);
@@ -479,8 +502,14 @@ public final class BossArena {
         }
         summon.orbiters.clear();
         summon.orbitAngles.clear();
-        LOGGER.info("[divinebeast] {} 法阵开始吸收场地（至少 {} tick）",
-                level.dimension().location(), ABSORB_MIN_TICKS);
+        Block[] palette = paletteFor(kind);
+        for (int i = 0; i < ORBIT_BASE_FILL; i++) {
+            spawnOrbiter(level, data, summon,
+                    palette[level.random.nextInt(palette.length)].defaultBlockState());
+        }
+        summon.ringCount = ringCountFor(summon.orbiters.size());
+        LOGGER.info("[divinebeast] {} 法阵开始吸收场地（至少 {} tick，开场先造 {} 块填充 {} 个环）",
+                level.dimension().location(), ABSORB_MIN_TICKS, ORBIT_BASE_FILL, summon.ringCount);
     }
 
     /** 光柱开始：所有在该维度的玩家屏幕抖动 10 秒。 */
@@ -557,7 +586,9 @@ public final class BossArena {
         }
         Job job = summon.job;
         int maxY = level.getMaxBuildHeight() - 1;
-        int minY = job.y0 + 1;
+        // 关键：连"场地表层"一起吸收 —— 平坦地形的地面之上全是空气，
+        // 只清地面以上会一块都吸不到，圆环自然永远是空的。
+        int minY = Math.max(level.getMinBuildHeight() + 1, job.y0 - 1);
         // 从"最中心、最高处"开始消：列已经按离中心的距离排好，每列从最高往下消
         if (job.clearCursor < 0) {
             job.clearCursor = 0;
@@ -574,7 +605,7 @@ public final class BossArena {
             BlockState state = level.getBlockState(pos);
             if (!state.isAir()) {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
-                spawnOrbiter(level, data, summon, state);
+                spawnOrbiters(level, data, summon, kind, state);
                 cleared++;
             }
             examined++;
@@ -607,7 +638,26 @@ public final class BossArena {
         }
     }
 
-    /** 把一个刚消失的方块丢到"法阵与场地中间高度"的圆环上（不设上限）。 */
+    /**
+     * 「无中生有」：每吸收 1 块方块，就在圆环上补足 {@link #ORBIT_MULTIPLIER} 块 ——
+     * 第 1 块用真正吸上来的方块，其余全部由场地材料"造"出来，
+     * 所以哪怕只吸到 1 块，圆环也会立刻多出 20 块。
+     */
+    private static void spawnOrbiters(ServerLevel level, BossArenaData data, Summon summon,
+                                      DivineBoss.Kind kind, BlockState state) {
+        Block[] palette = paletteFor(kind);
+        for (int copy = 0; copy < ORBIT_MULTIPLIER; copy++) {
+            if (summon.orbiters.size() >= ORBIT_CAP) {
+                return;
+            }
+            BlockState spawn = copy == 0
+                    ? state
+                    : palette[level.random.nextInt(palette.length)].defaultBlockState();
+            spawnOrbiter(level, data, summon, spawn);
+        }
+    }
+
+    /** 把一个方块丢到"法阵与场地中间高度"的圆环上。 */
     private static void spawnOrbiter(ServerLevel level, BossArenaData data, Summon summon,
                                      BlockState state) {
         if (summon.orbiters.size() >= ORBIT_CAP) {
@@ -634,10 +684,16 @@ public final class BossArena {
         return (circle + arena) / 2.0D;
     }
 
+    /** 方块越多，环就越多（至少 {@link #ORBIT_MIN_RINGS}，最多 {@link #ORBIT_MAX_RINGS}）。 */
+    private static int ringCountFor(int blocks) {
+        int byBlocks = blocks / ORBIT_BLOCKS_PER_RING;
+        return Math.max(ORBIT_MIN_RINGS, Math.min(ORBIT_MAX_RINGS, byBlocks));
+    }
+
     /**
-     * 圆环：共 {@link #ORBIT_RINGS} 个环，半径从 {@link #ORBIT_MIN_RADIUS} 格起、
-     * 每环 +{@link #ORBIT_RING_GAP} 格向外扩大到 95 格；相邻环转向相反，
-     * 每环高度再各自抖动（所以高度不一）。
+     * 圆环：共 {@code summon.ringCount} 个环（5~12，方块越多越多），
+     * 半径在 {@link #ORBIT_MIN_RADIUS} 与 {@link #ORBIT_MAX_RADIUS} 之间均匀分布；
+     * 相邻环转向相反，每环高度再各自抖动，所以各环高度不一。
      */
     private static void updateOrbit(ServerLevel level, BossArenaData data, Summon summon,
                                     boolean descending) {
@@ -647,13 +703,16 @@ public final class BossArena {
         double cx = data.siteX() + 0.5D;
         double cz = data.siteZ() + 0.5D;
         double centerY = orbitCenterY(data);
+        // 环数随方块数量增长（5~12），半径在 25 ~ 100 之间均匀分布
+        int rings = Math.max(1, summon.ringCount);
+        double ringStep = (ORBIT_MAX_RADIUS - ORBIT_MIN_RADIUS) / Math.max(1, rings - 1);
         for (int i = 0; i < summon.orbiters.size(); i++) {
             net.minecraft.world.entity.item.FallingBlockEntity entity = summon.orbiters.get(i);
             if (entity == null || entity.isRemoved()) {
                 continue;
             }
-            int ring = i % ORBIT_RINGS;
-            double radius = ORBIT_MIN_RADIUS + ring * ORBIT_RING_GAP;
+            int ring = i % rings;
+            double radius = ORBIT_MIN_RADIUS + ring * ringStep;
             double spin = (ring % 2 == 0 ? 1.0D : -1.0D) * (0.02D + ring * 0.001D);
             double angle = summon.orbitAngles.get(i) + spin * summon.clock;
             // 横截面半径 2：径向与竖直方向各抖 ±2 格，把圆环填成"管状"
@@ -697,15 +756,14 @@ public final class BossArena {
     /** 从空中圆环取一块"能用来做场地"的方块；没有就用调色板随机补一块。 */
     private static BlockState takeOrbiterBlock(DivineBoss.Kind kind, Summon summon, long seed,
                                                int x, int y, int z) {
-        Block[] palette = paletteFor(kind);
         for (int i = 0; i < summon.orbiters.size(); i++) {
             net.minecraft.world.entity.item.FallingBlockEntity entity = summon.orbiters.get(i);
             if (entity == null || entity.isRemoved()) {
                 continue;
             }
             BlockState state = entity.getBlockState();
-            if (!inPalette(palette, state.getBlock())) {
-                continue;   // 不是做场地用的方块 → 留在空中
+            if (!isUsable(kind, state.getBlock())) {
+                continue;   // 不能用来做场地 → 留在空中
             }
             entity.discard();
             summon.orbiters.remove(i);
@@ -715,13 +773,31 @@ public final class BossArena {
         return pickBlock(kind, seed, x, y, z);
     }
 
-    private static boolean inPalette(Block[] palette, Block block) {
-        for (Block candidate : palette) {
+    /**
+     * 这块方块能不能用来做场地：调色板里的"直接可用"，
+     * 基材（石头 → 石砖、深板岩 → 深板岩砖、下界岩 → 下界砖、末地石 → 末地石砖……）算"有合成路径"。
+     */
+    private static boolean isUsable(DivineBoss.Kind kind, Block block) {
+        for (Block candidate : paletteFor(kind)) {
+            if (candidate == block) {
+                return true;
+            }
+        }
+        for (Block candidate : sourcesFor(kind)) {
             if (candidate == block) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** 各体系"能合成成场地材料"的基材。 */
+    private static Block[] sourcesFor(DivineBoss.Kind kind) {
+        return switch (kind) {
+            case SELF -> SELF_SOURCES;
+            case BEAST -> BEAST_SOURCES;
+            case HE -> HE_SOURCES;
+        };
     }
 
     /** 收掉所有悬空方块（异常兜底用；正常结束时多余的方块会留在空中）。 */
@@ -1275,6 +1351,8 @@ public final class BossArena {
         boolean bossSpawned;
         /** 台面完成后停止旋转，多余的方块留在空中 */
         boolean rotationStopped;
+        /** 当前圆环数量（5~12，随方块数量增长；进入浇注后固定） */
+        int ringCount = ORBIT_MIN_RINGS;
         /** 法阵上空的悬浮方块（原版 FallingBlockEntity，关掉重力） */
         final List<net.minecraft.world.entity.item.FallingBlockEntity> orbiters = new ArrayList<>();
         /** 每个悬浮方块的初始角度（圆环分布） */
