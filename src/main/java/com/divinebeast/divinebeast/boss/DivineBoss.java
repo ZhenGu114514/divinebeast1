@@ -214,6 +214,8 @@ public class DivineBoss extends PathfinderMob {
     private long lastTradeTick = -1000L;
     /** 下一次随机瞬移的冷却（2 秒） */
     private int blinkCooldown = BLINK_INTERVAL_TICKS;
+    /** 是否由玩家用刷怪蛋召唤（刷怪蛋召唤的 boss 不受"同类唯一"清理） */
+    private boolean spawnedByEgg;
     private long lastFeedTick = -1000L;
     private int phase = 1;
     private int awakenings;
@@ -295,6 +297,24 @@ public class DivineBoss extends PathfinderMob {
 
     public boolean isClone() {
         return clone;
+    }
+
+    /** 是否由玩家用刷怪蛋召唤（这类 boss 不会被"同类唯一"清理掉）。 */
+    public boolean isSpawnedByEgg() {
+        return spawnedByEgg;
+    }
+
+    @Override
+    public net.minecraft.world.entity.SpawnGroupData finalizeSpawn(
+            net.minecraft.world.level.ServerLevelAccessor level,
+            net.minecraft.world.DifficultyInstance difficulty,
+            net.minecraft.world.entity.MobSpawnType reason,
+            net.minecraft.world.entity.SpawnGroupData spawnData,
+            CompoundTag dataTag) {
+        // 刷怪蛋 / 指令召唤属于"玩家主动召唤"，不受同类唯一清理
+        this.spawnedByEgg = reason == net.minecraft.world.entity.MobSpawnType.SPAWN_EGG
+                || reason == net.minecraft.world.entity.MobSpawnType.COMMAND;
+        return super.finalizeSpawn(level, difficulty, reason, spawnData, dataTag);
     }
 
     public int getPhase() {
@@ -988,6 +1008,7 @@ public class DivineBoss extends PathfinderMob {
         tag.putInt("DivineAwakenings", this.awakenings);
         tag.putInt("DivinePhase", this.phase);
         tag.putBoolean("DivineClone", this.clone);
+        tag.putBoolean("DivineEggSpawned", this.spawnedByEgg);
         tag.putInt("DivineCloneLife", this.cloneLife);
         tag.putInt("DivineLives", this.livesLeft);
         tag.putFloat("DivineDrain", this.beastDrainRemaining);
@@ -1015,6 +1036,7 @@ public class DivineBoss extends PathfinderMob {
         this.awakenings = Math.min(AWAKEN_MAX_STACKS, tag.getInt("DivineAwakenings"));
         this.phase = Math.max(1, Math.min(3, tag.getInt("DivinePhase")));
         this.clone = tag.getBoolean("DivineClone");
+        this.spawnedByEgg = tag.getBoolean("DivineEggSpawned");
         this.cloneLife = tag.getInt("DivineCloneLife");
         this.livesLeft = tag.contains("DivineLives") ? tag.getInt("DivineLives") : SELF_LIVES;
         if (tag.contains("DivineDrain")) {

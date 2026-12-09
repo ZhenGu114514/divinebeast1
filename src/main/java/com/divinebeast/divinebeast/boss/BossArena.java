@@ -283,6 +283,10 @@ public final class BossArena {
             return;
         }
         BossArenaData data = BossArenaData.of(level);
+        // 每个 boss 只能存在一个（刷怪蛋召唤的除外）：多出来的立刻清除
+        if (level.getGameTime() % 20L == 0L) {
+            cullDuplicateBosses(level);
+        }
         // 老存档兼容：以前"已召唤"的竞技场直接视为完成
         if (data.isSpawned() && data.phase() != PHASE_DONE) {
             data.setPhase(PHASE_DONE);
@@ -308,6 +312,29 @@ public final class BossArena {
             }
             case PHASE_RITUAL -> tickRitual(level, kind, data);
             default -> chooseSite(level, data);
+        }
+    }
+
+    /**
+     * 同类 boss 全局唯一：分身以外、且不是玩家用刷怪蛋召唤的多余 boss 一律立刻清除。
+     * 保留"最早生成的那一只"（entity id 最小），其余 {@code discard()} 掉（不走掉落/觉醒结算）。
+     */
+    private static void cullDuplicateBosses(ServerLevel level) {
+        net.minecraft.world.phys.AABB all = new net.minecraft.world.phys.AABB(
+                -3.0E7D, level.getMinBuildHeight(), -3.0E7D,
+                3.0E7D, level.getMaxBuildHeight(), 3.0E7D);
+        java.util.List<DivineBoss> bosses = new java.util.ArrayList<>(
+                level.getEntitiesOfClass(DivineBoss.class, all));
+        bosses.removeIf(boss -> boss.isClone() || boss.isSpawnedByEgg() || boss.isRemoved());
+        if (bosses.size() <= 1) {
+            return;
+        }
+        bosses.sort(java.util.Comparator.comparingInt(net.minecraft.world.entity.Entity::getId));
+        for (int i = 1; i < bosses.size(); i++) {
+            DivineBoss extra = bosses.get(i);
+            LOGGER.info("[divinebeast] {} 检测到多余的同类 boss，已立刻清除（同类唯一）",
+                    extra.getDisplayName().getString());
+            extra.discard();
         }
     }
 
