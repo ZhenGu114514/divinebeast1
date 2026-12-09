@@ -282,13 +282,15 @@ public final class BossArena {
 
     /** 末地：水晶打碎前预先建好的 5 个圆柱环（打碎后会被仪式"接管"为初始圆环） */
     private static final Map<ResourceKey<Level>, EndRingPrebuild> END_PREBUILDS = new HashMap<>();
-    /** 已经预先建好、等待仪式接管的维度 */
-    private static final java.util.Set<ResourceKey<Level>> END_PREBUILT_READY = new java.util.HashSet<>();
+    /** 被"传送到高空俯视"的玩家：这段时间内不掉落伤害（tick 计数） */
+    private static final Map<java.util.UUID, Integer> NO_FALL_TICKS = new HashMap<>();
     /** 末地圆环可用方块：末地中会出现的 / 与末地相关的方块 */
     private static final Block[] END_RING_PALETTE = {
             Blocks.END_STONE, Blocks.END_STONE_BRICKS, Blocks.PURPUR_BLOCK,
             Blocks.PURPUR_PILLAR, Blocks.CHORUS_PLANT, Blocks.OBSIDIAN, Blocks.END_ROD
     };
+    /** 已经预先建好、等待仪式接管的维度 */
+    private static final java.util.Set<ResourceKey<Level>> END_PREBUILT_READY = new java.util.HashSet<>();
 
     private BossArena() {
     }
@@ -384,6 +386,8 @@ public final class BossArena {
         if (kind == null) {
             return;
         }
+        // 高空俯视的玩家：持续清空坠落距离，落地前不掉伤害
+        tickNoFallProtection(level);
         BossArenaData data = BossArenaData.of(level);
         // 每个 boss 只能存在一个（刷怪蛋召唤的除外）：多出来的立刻清除
         if (level.getGameTime() % 20L == 0L) {
@@ -658,6 +662,8 @@ public final class BossArena {
                     if (++summon.timer >= FADE_TICKS) {
                         summon.stage = STAGE_TITLE;
                         summon.timer = 0;
+                        // 字幕出现前：把半径 500 内的玩家全部传到中心正上方、俯视场地
+                        teleportPlayersAbove(level, data);
                         // 所有人屏幕上打出该 boss 的白色大字
                         Networking.sendToAll(new BigTitleMessage(kind.ordinal(), TITLE_TICKS));
                         for (ServerPlayer player : level.players()) {
@@ -824,6 +830,60 @@ public final class BossArena {
                     level.setBlock(target, Blocks.AIR.defaultBlockState(), 2);
                 }
             }
+        }
+    }
+
+    /**
+     * 字幕出现前：把场地半径 500 内的玩家全部传送到中心正上方，
+     * 水平方向在中心 10 格内随机分布，高度尽量比场地高 500 格
+     * （受世界高度限制时取"建筑上限往下 6 格"），并让视角竖直向下俯视场地。
+     */
+    private static void teleportPlayersAbove(ServerLevel level, BossArenaData data) {
+        double cx = data.siteX() + 0.5D;
+        double cz = data.siteZ() + 0.5D;
+        double base = Double.isNaN(data.arenaY()) ? level.getSeaLevel() : data.arenaY();
+        // 玩家可以待在世界高度上限之上：这里不做夹取，直接传到场地上方 500 格
+        double y = base + 500.0D;
+        double limitSq = 500.0D * 500.0D;
+        for (ServerPlayer player : level.players()) {
+            double dx = player.getX() - cx;
+            double dz = player.getZ() - cz;
+            if (dx * dx + dz * dz > limitSq) {
+                continue;
+            }
+            double angle = level.random.nextDouble() * Math.PI * 2.0D;
+            double dist = level.random.nextDouble() * 10.0D;
+            double x = cx + Math.cos(angle) * dist;
+            double z = cz + Math.sin(angle) * dist;
+            float yaw = level.random.nextFloat() * 360.0F;
+            player.connection.teleport(x, y, z, yaw, 90.0F);   // 俯视（pitch = 90）
+            player.setYRot(yaw);
+            player.setXRot(90.0F);
+            player.setShiftKeyDown(false);
+            player.resetFallDistance();
+            // 坠落过程中不掉血（每 tick 清零坠落距离，直到落地）
+            NO_FALL_TICKS.put(player.getUUID(), 2400);
+        }
+        LOGGER.info("[divinebeast] {} 字幕前已将半径 {} 内的玩家传送到中心上方（y={}）俯视",
+                level.dimension().location(), (int) Math.sqrt(limitSq), (int) y);
+    }
+
+    /** 高空俯视保护：每 tick 把坠落距离清零，玩家落地/下线后自动移除。 */
+    private static void tickNoFallProtection(ServerLevel level) {
+        if (NO_FALL_TICKS.isEmpty()) {
+            return;
+        }
+        java.util.Iterator<Map.Entry<java.util.UUID, Integer>> iterator =
+                NO_FALL_TICKS.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Map.Entry<java.util.UUID, Integer> entry = iterator.next();
+            ServerPlayer player = level.getPlayerByUUID(entry.getKey());
+            if (player == null || player.onGround() || entry.getValue() <= 0) {
+                iterator.remove();
+                continue;
+            }
+            player.resetFallDistance();
+            entry.setValue(entry.getValue() - 1);
         }
     }
 
