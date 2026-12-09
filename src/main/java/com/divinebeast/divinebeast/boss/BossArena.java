@@ -627,7 +627,12 @@ public final class BossArena {
                 LOGGER.info("[divinebeast] {} 仪式区块已就绪（{} 个）",
                         level.dimension().location(), job.chunkTotal);
             }
-            return job.chunksLoaded;
+            // 【BUGFIX】这里以前写的是 return job.chunksLoaded;
+            // 所以"刚好加载完"的那一 tick 会直接返回 true，而 columnsX 还没初始化 →
+            // absorbTick 里 job.columnsX.length 抛 NullPointerException（1.7.32 崩溃的根因）。
+            if (!job.chunksLoaded) {
+                return false;
+            }
         }
         if (job.columnsX == null) {
             job.centerX = data.siteX();
@@ -654,8 +659,7 @@ public final class BossArena {
         int maxY = level.getMaxBuildHeight() - 1;
         // 关键：连"场地表层"一起吸收 —— 平坦地形的地面之上全是空气，
         // 只清地面以上会一块都吸不到，圆环自然永远是空的。
-        int minY = Math.max(level.getMinBuildHeight() + 1, job.y0 - 1);
-        // 从"最中心、最高处"开始消：列已经按离中心的距离排好，每列从最高往下消
+        int minY = Math.max(level.getMinBuildHeight() + 1, job.y0 - 1);        // 从"最中心、最高处"开始消：列已经按离中心的距离排好，每列从最高往下消
         if (job.clearCursor < 0) {
             job.clearCursor = 0;
             job.clearY = maxY;
@@ -745,7 +749,8 @@ public final class BossArena {
         }
         entity.setNoGravity(true);
         entity.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
-        level.addFreshEntity(entity);
+        // 注意：FallingBlockEntity.fall(...) 内部已经 addFreshEntity 过了，
+        // 再 call 一次会导致 "UUID of added entity already exists" 并把实体重复加进世界（1.7.32 的血泪）。
         summon.orbiters.add(entity);
         summon.orbitAngles.add(angle);
     }
