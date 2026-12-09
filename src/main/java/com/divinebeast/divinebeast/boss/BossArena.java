@@ -858,6 +858,11 @@ public final class BossArena {
      * 把场地范围内的<b>流体</b>（水 / 岩浆等）全部清成空气：
      * 覆盖台面以上已经清过的区域，以及台面以下 16 格（防止池子、含水层继续灌进来）。
      */
+    /**
+     * 把场地范围内的<b>所有流体</b>（水 / 岩浆，地狱里主要是岩浆）清成空气：
+     * 从上往下扫——台面以上 8 格、台面以下 32 格都在清扫范围内；
+     * 建造过程中会不断重扫，防止外面流进来的液体再把场地灌了。
+     */
     private static void sweepFluids(ServerLevel level, Job job) {
         if (job.columnsX == null) {
             return;
@@ -865,13 +870,14 @@ public final class BossArena {
         if (job.fluidCursor < 0) {
             job.fluidCursor = 0;
         }
-        int bottom = job.y0 - 16;
+        int bottom = job.y0 - 32;
+        int top = job.y0 + 8;
         int budget = FLUID_COLUMNS_PER_TICK;
         while (budget-- > 0 && job.fluidCursor < job.columnsX.length) {
             int x = job.columnsX[job.fluidCursor];
             int z = job.columnsZ[job.fluidCursor];
             job.fluidCursor++;
-            for (int y = job.y0 - 1; y >= bottom; y--) {
+            for (int y = top; y >= bottom; y--) {
                 BlockPos p = new BlockPos(x, y, z);
                 BlockState fluid = level.getBlockState(p);
                 if (!fluid.getFluidState().isEmpty()) {
@@ -1233,6 +1239,11 @@ public final class BossArena {
         if (job.cursor >= job.columnsX.length) {
             return true;
         }
+        // 建造过程中持续清流体（尤其地狱的岩浆）：扫完一轮就从头再扫，防止外面流进来
+        if (job.fluidCursor >= job.columnsX.length) {
+            job.fluidCursor = 0;
+        }
+        sweepFluids(level, job);
         int budget = POUR_COLUMNS_PER_TICK;
         while (budget-- > 0 && job.cursor < job.columnsX.length) {
             int x = job.columnsX[job.cursor];
