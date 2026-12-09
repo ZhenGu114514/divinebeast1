@@ -437,8 +437,8 @@ public final class BossArena {
                 }
                 case STAGE_ABSORB -> {
                     emitCircle(level, data, summon.timer);
+                    // 吸收 + 光束散去后方块抵达圆环（圆环是真实方块，不需要每 tick 更新位置）
                     boolean scanned = absorbTick(level, kind, data, summon);
-                    updateOrbit(level, data, summon, false);
                     summon.timer++;
                     summon.clock++;
                     // 至少演满 30 秒：方块少的时候也要等够时间
@@ -455,7 +455,6 @@ public final class BossArena {
                     boolean poured = pourTick(level, kind, data, summon);
                     // 还有方块在路上就继续让它们抵达圆环
                     arriveRingBlocks(level, data, summon, kind);
-                    updateOrbit(level, data, summon, true);
                     summon.timer++;
                     summon.clock++;
                     if (poured) {
