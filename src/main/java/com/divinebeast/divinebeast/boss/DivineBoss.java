@@ -2,6 +2,8 @@ package com.divinebeast.divinebeast.boss;
 
 import com.divinebeast.divinebeast.item.ModItems;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
@@ -139,6 +141,9 @@ public class DivineBoss extends PathfinderMob {
     public static final int TRADE_COST = 16;
     /** 被击败后多久在原位重新凝聚（tick）：10 秒 */
     public static final int RESPAWN_DELAY_TICKS = 200;
+    /** 每 2 秒在敌人 10 格范围内随机瞬移一次 */
+    public static final int BLINK_INTERVAL_TICKS = 40;
+    public static final double BLINK_RANGE = 10.0D;
     /** 交易冷却（tick）：0.5 秒 */
     public static final int TRADE_COOLDOWN_TICKS = 10;
     /** 交易或击杀时给的同名方块数量 */
@@ -207,6 +212,8 @@ public class DivineBoss extends PathfinderMob {
     private boolean homeSet;
     private boolean respawning;
     private long lastTradeTick = -1000L;
+    /** 下一次随机瞬移的冷却（2 秒） */
+    private int blinkCooldown = BLINK_INTERVAL_TICKS;
     private long lastFeedTick = -1000L;
     private int phase = 1;
     private int awakenings;
@@ -254,7 +261,7 @@ public class DivineBoss extends PathfinderMob {
                 .add(Attributes.MAX_HEALTH, kind.maxHealth)
                 .add(Attributes.ATTACK_DAMAGE, kind.attackDamage)
                 .add(Attributes.ARMOR, kind.armor)
-                .add(Attributes.MOVEMENT_SPEED, 0.28D)
+                .add(Attributes.MOVEMENT_SPEED, 0.45D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D)
                 .add(Attributes.FOLLOW_RANGE, 64.0D);
     }
@@ -350,13 +357,16 @@ public class DivineBoss extends PathfinderMob {
             }
         }
         if (this.pacified) {
-            // 交易形态：永远不索敌、不移动、不攻击（只能右键交易）
+            // 交易形态：永远不索敌、不移动、不攻击、不瞬移（只能右键交易）
             if (this.getTarget() != null) {
                 this.setTarget(null);
             }
             if (!this.isNoAi()) {
                 this.setNoAi(true);
             }
+        } else {
+            // 每 2 秒在"敌人 10 格范围内"随机瞬移一次
+            this.tickBlink();
         }
         if (this.tickCount % 10 == 0) {
             this.updateBossBar();
@@ -446,9 +456,51 @@ public class DivineBoss extends PathfinderMob {
         this.setAttributeMultiplier(Attributes.ATTACK_DAMAGE, AWAKEN_ATTACK_MOD, "divinebeast_boss_awaken_atk", bonus);
     }
 
+    /**
+     * 每 {@link #BLINK_INTERVAL_TICKS} tick（2 秒）在"敌人的 {@link #BLINK_RANGE} 格范围内"
+     * 随机瞬移一次；落点会找脚下方块、头顶留两格空位的站位，避免卡进地里。
+     */
+    private void tickBlink() {
+        if (!(this.level() instanceof ServerLevel serverLevel) || this.clone) {
+            return;
+        }
+        if (this.blinkCooldown > 0) {
+            this.blinkCooldown--;
+            return;
+        }
+        Entity target = this.getTarget();
+        if (target == null || !target.isAlive()) {
+            this.blinkCooldown = BLINK_INTERVAL_TICKS;
+            return;
+        }
+        this.blinkCooldown = BLINK_INTERVAL_TICKS;
+        for (int attempt = 0; attempt < 16; attempt++) {
+            double angle = this.getRandom().nextDouble() * Math.PI * 2.0D;
+            double distance = 2.0D + this.getRandom().nextDouble() * (BLINK_RANGE - 2.0D);
+            double x = target.getX() + Math.cos(angle) * distance;
+            double z = target.getZ() + Math.sin(angle) * distance;
+            int baseY = (int) Math.floor(target.getY()) + 3;
+            for (int y = baseY; y >= baseY - 8; y--) {
+                BlockPos feet = BlockPos.containing(x, y, z);
+                if (!serverLevel.getBlockState(feet).isAir()
+                        || !serverLevel.getBlockState(feet.above()).isAir()
+                        || serverLevel.getBlockState(feet.below()).isAir()) {
+                    continue;
+                }
+                // 起点 / 终点各撒一圈传送门粒子
+                serverLevel.sendParticles(ParticleTypes.PORTAL,
+                        this.getX(), this.getY() + 1.0D, this.getZ(), 24, 0.4D, 0.9D, 0.4D, 0.1D);
+                this.teleportTo(x + 0.5D, y, z + 0.5D);
+                serverLevel.sendParticles(ParticleTypes.PORTAL,
+                        x + 0.5D, y + 1.0D, z + 0.5D, 24, 0.4D, 0.9D, 0.4D, 0.1D);
+                this.playSound(SoundEvents.ENDERMAN_TELEPORT, 0.8F, 1.2F);
+                return;
+            }
+        }
+    }
+
     /** 招式：被激怒后即可使用（不再限制阶段）。 */
-    private void tickMoves() {
-        if (this.clone || !this.provoked) {
+    private void tickMoves() {        if (this.clone || !this.provoked || this.pacified) {
             return;
         }
         if (this.moveCooldown > 0) {

@@ -128,6 +128,8 @@ public final class BossArena {
     private static final int CHUNKS_PER_TICK = 1;
     private static final int COLUMNS_PER_TICK = 1024;
     private static final int CLEAR_CHECKS_PER_TICK = 60000;
+    /** 生成过程中每 tick 清理多少列的水 / 岩浆（每列清台面以下 16 格） */
+    private static final int FLUID_COLUMNS_PER_TICK = 512;
     private static final int SPIKE_BLOCKS_PER_TICK = 8000;
     private static final int REFILL_CHECKS_PER_TICK = 8000;
     private static final int REFILL_INTERVAL_TICKS = 400;
@@ -234,21 +236,23 @@ public final class BossArena {
         if (boss.isClone()) {
             return;   // 『我』的分身该死就死
         }
+        ServerLevel serverLevel = boss.level() instanceof ServerLevel sl ? sl : null;
+        BossArenaData data = serverLevel == null ? null : BossArenaData.of(serverLevel);
+        boolean firstDefeat = data != null && !data.pacified();
         Entity killer = event.getSource().getEntity();
         boolean combatOver = boss.onDefeated(killer == null ? null : killer.getDisplayName());
+        if (firstDefeat) {
+            // 第一次死亡：立刻进入交易形态 —— 不再攻击、且无法受到任何伤害
+            data.setPacified(true);
+            boss.setPacified(true);
+            LOGGER.info("[divinebeast] {} 已被首次击败 → 进入交易形态（免疫伤害 / 不攻击 / 只能交易）",
+                    boss.getDisplayName().getString());
+            broadcast(serverLevel, Component.translatable("divinebeast.msg.boss.pacified",
+                    boss.getDisplayName()));
+        }
         if (!combatOver) {
             event.setCanceled(true);
             return;
-        }
-        if (boss.level() instanceof ServerLevel serverLevel) {
-            BossArenaData data = BossArenaData.of(serverLevel);
-            if (!data.pacified()) {
-                data.setPacified(true);
-                LOGGER.info("[divinebeast] {} 已被首次击败 → 进入交易形态（免疫伤害 / 不攻击 / 只能交易）",
-                        boss.getDisplayName().getString());
-                broadcast(serverLevel, Component.translatable("divinebeast.msg.boss.pacified",
-                        boss.getDisplayName()));
-            }
         }
     }
 
@@ -442,7 +446,11 @@ public final class BossArena {
                     summon.timer++;
                     summon.clock++;
                     // 至少演满 30 秒：方块少的时候也要等够时间
-                    if (scanned && summon.timer >= ABSORB_MIN_TICKS) {
+                    boolean fluidDone = job.columnsX != null
+                            && job.fluidCursor >= job.columnsX.length;
+                    if (scanned && fluidDone && summon.timer >= ABSORB_MIN_TICKS) {
+                        // 清到过流体 → 结束时把最多的那种流体铺满最外圈
+                        fillOuterRingWithFluid(level, kind, data, summon, job);
                         summon.stage = STAGE_POUR;
                         summon.timer = 0;
                         LOGGER.info("[divinebeast] {} 吸收完成（圆环 {} 块 / {} 环），开始浇注台面",
@@ -469,6 +477,8 @@ public final class BossArena {
                     emitCircle(level, data, summon.timer);
                     emitPillar(level, data, summon.timer);
                     advanceSpikes(level, kind, data, summon);
+                    // 环上还有没到的方块，继续让它们抵达（保证 5 个环一定摆出来）
+                    arriveRingBlocks(level, data, summon, kind);
                     summon.timer++;
                     // 法阵必须等 boss 真正召出来之后才开始消散
                     if (summon.timer >= PILLAR_TICKS && summon.bossSpawned) {
@@ -497,6 +507,7 @@ public final class BossArena {
                         summon.rotationStopped = true;
                         startPillar(level, data);
                     }
+                    arriveRingBlocks(level, data, summon, kind);
                 }
                 default -> {
                     // 演出全部结束：标记完成，转入常规维护（每 20 秒补齐）
@@ -712,6 +723,12 @@ public final class BossArena {
             BlockState state = level.getBlockState(pos);
             if (!state.isAir()) {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                // 记录清掉的水 / 岩浆（结束时铺到最外圈）
+                if (state.is(Blocks.WATER)) {
+                    job.waterCleared++;
+                } else if (state.is(Blocks.LAVA)) {
+                    job.lavaCleared++;
+                }
                 // 每吸收一块：从法阵中心打出一道【倾斜光束】，终点就落在这块方块上
                 if (beams < BEAM_MAX_PER_TICK) {
                     emitBeam(level, data, x + 0.5D, blockY + 0.5D, z + 0.5D);
@@ -732,7 +749,80 @@ public final class BossArena {
         }
         // 光束散掉之后，方块一块块出现在圆环上（随机分布到各个环）
         arriveRingBlocks(level, data, summon, kind);
+        // 生成过程中把范围内的水 / 岩浆全部清掉
+        sweepFluids(level, job);
         return job.clearCursor >= job.columnsX.length;
+    }
+
+    /**
+     * 清除过程中如果清掉了流体（水 / 岩浆），就在结束时把清掉<b>最多</b>的那种流体
+     * <b>铺满最外侧的圆环</b>：每一格都放流体源，于是在空中形成一圈会往下流的流体瀑布。
+     */
+    private static void fillOuterRingWithFluid(ServerLevel level, DivineBoss.Kind kind,
+                                               BossArenaData data, Summon summon, Job job) {
+        if (job.waterCleared <= 0 && job.lavaCleared <= 0) {
+            return;   // 范围内没有流体，不铺
+        }
+        Block fluid = job.waterCleared >= job.lavaCleared ? Blocks.WATER : Blocks.LAVA;
+        int outer = summon.ringRadii.size() - 1;
+        if (outer < 0) {
+            return;
+        }
+        double radius = summon.ringRadii.get(outer);
+        int slots = Math.max(12, (int) Math.round(Math.PI * 2.0D * radius));
+        for (int slot = 0; slot < slots; slot++) {
+            for (int layer = 0; layer < ORBIT_THICKNESS; layer++) {
+                double[] pos = orbitPosition(summon, data, outer, slot, layer);
+                BlockPos target = BlockPos.containing(pos[0], pos[1], pos[2]);
+                level.setBlock(target, fluid.defaultBlockState(), 2);
+                summon.orbitCells.remove(target);
+            }
+        }
+        // 外圈已经被流体占满：以后不再往上放方块
+        summon.ringUsed.set(outer, summon.ringSlots.get(outer));
+        // 外圈原来的方块被流体替换了，重新整理"能用来铺地"的方块队列
+        summon.usableCells.clear();
+        for (BlockPos pos : summon.orbitCells) {
+            BlockState state = level.getBlockState(pos);
+            if (!state.isAir() && isUsable(kind, state.getBlock())) {
+                summon.usableCells.add(pos);
+            }
+        }
+        LOGGER.info("[divinebeast] {} 清除了 {} 格水 / {} 格岩浆 → 最外圈（半径 {}）铺满{}",
+                level.dimension().location(), job.waterCleared, job.lavaCleared,
+                (int) radius, fluid == Blocks.WATER ? "水" : "岩浆");
+    }
+
+    /**
+     * 把场地范围内的<b>流体</b>（水 / 岩浆等）全部清成空气：
+     * 覆盖台面以上已经清过的区域，以及台面以下 16 格（防止池子、含水层继续灌进来）。
+     */
+    private static void sweepFluids(ServerLevel level, Job job) {
+        if (job.columnsX == null) {
+            return;
+        }
+        if (job.fluidCursor < 0) {
+            job.fluidCursor = 0;
+        }
+        int bottom = job.y0 - 16;
+        int budget = FLUID_COLUMNS_PER_TICK;
+        while (budget-- > 0 && job.fluidCursor < job.columnsX.length) {
+            int x = job.columnsX[job.fluidCursor];
+            int z = job.columnsZ[job.fluidCursor];
+            job.fluidCursor++;
+            for (int y = job.y0 - 1; y >= bottom; y--) {
+                BlockPos p = new BlockPos(x, y, z);
+                BlockState fluid = level.getBlockState(p);
+                if (!fluid.getFluidState().isEmpty()) {
+                    if (fluid.is(Blocks.WATER)) {
+                        job.waterCleared++;
+                    } else if (fluid.is(Blocks.LAVA)) {
+                        job.lavaCleared++;
+                    }
+                    level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+        }
     }
 
     /**
@@ -826,12 +916,13 @@ public final class BossArena {
         int used = summon.ringUsed.get(ring);
         int slot = used / ORBIT_THICKNESS;
         int layer = used % ORBIT_THICKNESS;
+        // 先占位：即使这一格被别的环占用，进度也一定前进（否则会卡在同一格反复失败）
+        summon.ringUsed.set(ring, used + 1);
         double[] pos = orbitPosition(summon, data, ring, slot, layer);
         BlockPos target = BlockPos.containing(pos[0], pos[1], pos[2]);
         if (!level.getBlockState(target).isAir()) {
-            return true;   // 该格已被占用（环之间重叠），跳过
+            return true;   // 该格已被占用（环之间重叠），跳过这一块
         }
-        summon.ringUsed.set(ring, used + 1);
         level.setBlock(target, state, 2);
         summon.orbitCells.add(target);
         if (isUsable(kind, state.getBlock())) {
@@ -1634,6 +1725,11 @@ public final class BossArena {
         /** 清场进度：-1 = 还没开始 */
         int clearCursor = -1;
         int clearY;
+        /** 流体清扫进度：-1 = 还没开始 */
+        int fluidCursor = -1;
+        /** 清除掉的水 / 岩浆数量（结束时把最多的那种铺到最外圈） */
+        int waterCleared;
+        int lavaCleared;
         /** 每 tick 的粒子喷流额度 */
         int jetBudget = 120;
         /** 尖刺 */
