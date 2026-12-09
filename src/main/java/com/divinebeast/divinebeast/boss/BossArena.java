@@ -407,6 +407,8 @@ public final class BossArena {
     private static final int STAGE_FADE = 4;
     private static final int STAGE_TITLE = 5;
     private static final int STAGE_DONE = 6;
+    /** 兜底：仪式中途出异常就跳过所有演出，直接把场地建完并召唤 boss */
+    private static final int STAGE_FALLBACK = 7;
 
     private static void tickRitual(ServerLevel level, DivineBoss.Kind kind, BossArenaData data) {
         Summon summon = SUMMONS.computeIfAbsent(level.dimension(), key -> new Summon());
@@ -432,6 +434,8 @@ public final class BossArena {
                     if (scanned && summon.timer >= ABSORB_MIN_TICKS) {
                         summon.stage = STAGE_POUR;
                         summon.timer = 0;
+                        LOGGER.info("[divinebeast] {} 吸收完成（圆环 {} 块 / {} 环），开始浇注台面",
+                                level.dimension().location(), summon.orbiters.size(), summon.ringCount);
                     }
                 }
                 case STAGE_POUR -> {
@@ -472,6 +476,15 @@ public final class BossArena {
                     }
                 }
                 case STAGE_TITLE -> summon.stage = STAGE_DONE;
+                case STAGE_FALLBACK -> {
+                    emitCircle(level, data, summon.timer);
+                    if (fallbackTick(level, kind, data, summon)) {
+                        summon.stage = STAGE_PILLAR;
+                        summon.timer = 0;
+                        summon.rotationStopped = true;
+                        startPillar(level, data);
+                    }
+                }
                 default -> {
                     // 演出全部结束：标记完成，转入常规维护（每 20 秒补齐）
                     data.setSpawned(true);
@@ -480,11 +493,64 @@ public final class BossArena {
                 }
             }
         } catch (Throwable t) {
-            LOGGER.error("[divinebeast] 召唤仪式异常（已跳过演出）", t);
+            summon.failures++;
+            LOGGER.error("[divinebeast] 召唤仪式异常（第 {} 次，改用快速建造兜底）", summon.failures, t);
             discardOrbiters(summon);
-            data.setPhase(PHASE_DONE);
-            SUMMONS.remove(level.dimension());
+            if (summon.failures >= 3) {
+                LOGGER.error("[divinebeast] 召唤仪式连续失败，放弃演出并结束仪式");
+                data.setPhase(PHASE_DONE);
+                SUMMONS.remove(level.dimension());
+                return;
+            }
+            summon.stage = STAGE_FALLBACK;
+            summon.timer = 0;
         }
+    }
+
+    /**
+     * 兜底建造：跳过悬浮方块与粒子演出，用大预算直接【清场 → 铺地 → 尖刺 / 墙 → 召唤 boss】。
+     * 任何一步出问题都还有外层 catch 兜着，至少保证场地和 boss 能出来。
+     */
+    private static boolean fallbackTick(ServerLevel level, DivineBoss.Kind kind, BossArenaData data,
+                                        Summon summon) {
+        if (!prepareJob(level, data, summon)) {
+            return false;
+        }
+        Job job = summon.job;
+        int maxY = level.getMaxBuildHeight() - 1;
+        int minY = Math.max(level.getMinBuildHeight() + 1, job.y0 - 1);
+        if (job.clearCursor < 0) {
+            job.clearCursor = 0;
+            job.clearY = maxY;
+        }
+        int budget = 300000;
+        while (budget-- > 0 && job.clearCursor < job.columnsX.length) {
+            BlockPos pos = new BlockPos(job.columnsX[job.clearCursor], job.clearY,
+                    job.columnsZ[job.clearCursor]);
+            if (!level.getBlockState(pos).isAir()) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+            }
+            job.clearY--;
+            if (job.clearY < minY) {
+                job.clearCursor++;
+                job.clearY = maxY;
+            }
+        }
+        if (job.clearCursor < job.columnsX.length) {
+            return false;
+        }
+        if (job.cursor < job.columnsX.length) {
+            int place = 4000;
+            while (place-- > 0 && job.cursor < job.columnsX.length) {
+                int x = job.columnsX[job.cursor];
+                int z = job.columnsZ[job.cursor];
+                job.cursor++;
+                level.setBlock(new BlockPos(x, job.y0, z), pickBlock(kind, job.seed, x, job.y0, z), 2);
+            }
+            return false;
+        }
+        advanceSpikes(level, kind, data, summon);
+        return summon.bossSpawned;
     }
 
     /**
@@ -605,7 +671,10 @@ public final class BossArena {
             BlockState state = level.getBlockState(pos);
             if (!state.isAir()) {
                 level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
-                spawnOrbiters(level, data, summon, kind, state);
+                // 流体（水/岩浆）只清掉、不参与悬浮，避免生成奇怪的掉落实体
+                if (state.getFluidState().isEmpty()) {
+                    spawnOrbiters(level, data, summon, kind, state);
+                }
                 cleared++;
             }
             examined++;
@@ -666,10 +735,14 @@ public final class BossArena {
         int index = summon.orbiters.size();
         // 黄金角：不管最终多少块，都会沿圆周均匀铺开
         double angle = index * 2.399963229728653D % (Math.PI * 2.0D);
-        net.minecraft.world.entity.item.FallingBlockEntity entity =
-                net.minecraft.world.entity.item.FallingBlockEntity.fall(level,
-                        BlockPos.containing(data.siteX() + 0.5D,
-                                orbitCenterY(data), data.siteZ() + 0.5D), state);
+        net.minecraft.world.entity.item.FallingBlockEntity entity;
+        try {
+            entity = net.minecraft.world.entity.item.FallingBlockEntity.fall(level,
+                    BlockPos.containing(data.siteX() + 0.5D,
+                            orbitCenterY(data), data.siteZ() + 0.5D), state);
+        } catch (Throwable t) {
+            return;   // 个别方块生成失败就跳过，不影响整场演出
+        }
         entity.setNoGravity(true);
         entity.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         level.addFreshEntity(entity);
@@ -1351,6 +1424,8 @@ public final class BossArena {
         boolean bossSpawned;
         /** 台面完成后停止旋转，多余的方块留在空中 */
         boolean rotationStopped;
+        /** 连续失败次数（兜底也失败就放弃仪式，避免每 tick 报错） */
+        int failures;
         /** 当前圆环数量（5~12，随方块数量增长；进入浇注后固定） */
         int ringCount = ORBIT_MIN_RINGS;
         /** 法阵上空的悬浮方块（原版 FallingBlockEntity，关掉重力） */
