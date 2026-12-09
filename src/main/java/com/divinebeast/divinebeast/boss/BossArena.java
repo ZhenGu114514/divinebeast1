@@ -102,23 +102,40 @@ public final class BossArena {
     private static final int RING_ARRIVE_DELAY = 10;
     /** 每 tick 最多有多少块方块抵达圆环 */
     private static final int RING_ARRIVE_PER_TICK = 48;
-    /** 悬浮方块上限（现在是真实方块，可以放很多） */
-    private static final int ORBIT_CAP = 12000;
+    /** 悬浮方块上限：不设限（被挖掉的方块必须全部出现在圆环上） */
+    private static final int ORBIT_CAP = Integer.MAX_VALUE;
     /** 初始 5 个环（满足"至少 5 环"） */
     private static final int ORBIT_INITIAL_RINGS = 5;
     private static final double ORBIT_MIN_RADIUS = 25.0D;
     private static final double ORBIT_MAX_RADIUS = 100.0D;
-    /** 方块太多时最多长到多少个环、最外扩到多少格 */
-    private static final int ORBIT_MAX_RINGS = 14;
-    private static final double ORBIT_MAX_RADIUS_LIMIT = 260.0D;
-    /** 每个环整体高度的上下抖动幅度（格） */
-    private static final double ORBIT_HEIGHT_JITTER = 6.0D;
-    /** 每个环的方块厚度：沿环法线方向叠几层 */
-    private static final int ORBIT_THICKNESS = 2;
-    /** 倾斜角固定为 0：圆环不再带倾斜（保留公式，方便以后想调回来） */
-    private static final double ORBIT_MAX_TILT = 0.0D;
-    /** 「无中生有」：每吸收 1 块，就在环上补足这么多块（全部复制同一个方块，保持与吸上来的完全一致） */
-    private static final int ORBIT_MULTIPLIER = 20;
+    /** 每个环是"圆柱环"：横截面半径 3 格（管状，一个截面约 29 个方块） */
+    private static final double RING_TUBE_RADIUS = 3.0D;
+    /** 相邻环中心线最小间距：3（本环管半径）+ 3（间隙）+ 3（邻环管半径）= 9 */
+    private static final double RING_MIN_GAP = 9.0D;
+    /** 安全上限（只防死循环：方块再多也会继续加环，不看"容量上限"） */
+    private static final int RING_SAFETY_MAX_RINGS = 512;
+    private static final double RING_SAFETY_MAX_RADIUS = 4096.0D;
+    /** 每个环的倾斜角（度）：内环平放、越往外越倾斜 */
+    private static final double ORBIT_MAX_TILT = 28.0D;
+    /** 圆环在竖直方向上按半径铺开的总高度（格）：保证相邻环不会上下重叠 */
+    private static final double RING_VERTICAL_SPAN = 60.0D;
+    /** 每块被挖掉的方块 → 圆环上的多少块（1 = 一丝不少，逐块对应） */
+    private static final int ORBIT_MULTIPLIER = 1;
+    /** 圆柱环横截面：所有 (径向偏移, 竖直偏移)，满足 dr² + dy² ≤ 3² */
+    private static final int[][] RING_TUBE = buildRingTube();
+
+    private static int[][] buildRingTube() {
+        int r = (int) Math.floor(RING_TUBE_RADIUS);
+        java.util.List<int[]> cells = new ArrayList<>();
+        for (int dy = -r; dy <= r; dy++) {
+            for (int dr = -r; dr <= r; dr++) {
+                if (dr * dr + dy * dy <= RING_TUBE_RADIUS * RING_TUBE_RADIUS) {
+                    cells.add(new int[]{dr, dy});
+                }
+            }
+        }
+        return cells.toArray(new int[0][]);
+    }
     /** 开场最少造这么多块，保证 5 个环都成形 */
     private static final int ORBIT_BASE_FILL = 400;
     /** 场地厚度（5 格） */
@@ -654,15 +671,13 @@ public final class BossArena {
             resetRings(summon);
         }
         for (int ring = 0; ring < summon.ringRadii.size(); ring++) {
-            double radius = summon.ringRadii.get(ring);
-            int slots = Math.max(12, (int) Math.round(Math.PI * 2.0D * radius));
-            for (int slot = 0; slot < slots; slot++) {
-                for (int layer = 0; layer < ORBIT_THICKNESS; layer++) {
-                    double[] pos = orbitPosition(summon, data, ring, slot, layer);
-                    BlockPos target = BlockPos.containing(pos[0], pos[1], pos[2]);
-                    if (!level.getBlockState(target).isAir()) {
-                        level.setBlock(target, Blocks.AIR.defaultBlockState(), 2);
-                    }
+            int capacity = orbitSlotsFor(summon.ringRadii.get(ring))
+                    * cellsPerSlot(summon, ring);
+            for (int cell = 0; cell < capacity; cell++) {
+                double[] pos = orbitPosition(summon, data, ring, cell);
+                BlockPos target = BlockPos.containing(pos[0], pos[1], pos[2]);
+                if (!level.getBlockState(target).isAir()) {
+                    level.setBlock(target, Blocks.AIR.defaultBlockState(), 2);
                 }
             }
         }
@@ -688,6 +703,10 @@ public final class BossArena {
         if (job.y0 == Integer.MIN_VALUE) {
             level.getChunk(data.siteX() >> 4, data.siteZ() >> 4);
             job.y0 = findGround(level, data.siteX(), data.siteZ());
+            // 主世界：场地建在 y=0 层（5 格厚地面占 y=0~4，世界最底层 -64 在它下面）
+            if (Level.OVERWORLD.equals(level.dimension())) {
+                job.y0 = FLOOR_DEPTH - 1;
+            }
             if (Double.isNaN(data.arenaY())) {
                 data.setArenaY(job.y0 + 1.0D);
             }
@@ -754,11 +773,10 @@ public final class BossArena {
             job.clearCursor = 0;
             job.clearY = maxY;
         }
-        int rate = 1 + summon.timer / 10;
         int cleared = 0;
         int examined = 0;
         int beams = 0;
-        while (cleared < rate && examined < ABSORB_EXAMINE_PER_TICK
+        while (examined < ABSORB_EXAMINE_PER_TICK
                 && job.clearCursor < job.columnsX.length) {
             int x = job.columnsX[job.clearCursor];
             int z = job.columnsZ[job.clearCursor];
@@ -813,10 +831,19 @@ public final class BossArena {
             return;
         }
         double radius = summon.ringRadii.get(outer);
-        int slots = Math.max(12, (int) Math.round(Math.PI * 2.0D * radius));
-        // 放在最外环"最上面一层方块之上 1 格"，不替换原有的环方块
+        int slots = orbitSlotsFor(radius);
+        int perSlot = cellsPerSlot(summon, outer);
+        // 放在最外环"最上面一层方块之上 1 格"，不替换原有的环方块（取截面里最高的那一格）
+        int topCell = 0;
+        if (perSlot > 1) {
+            for (int cell = 0; cell < perSlot; cell++) {
+                if (RING_TUBE[cell][1] > RING_TUBE[topCell][1]) {
+                    topCell = cell;
+                }
+            }
+        }
         for (int slot = 0; slot < slots; slot++) {
-            double[] top = orbitPosition(summon, data, outer, slot, ORBIT_THICKNESS - 1);
+            double[] top = orbitPosition(summon, data, outer, slot * perSlot + topCell);
             BlockPos target = BlockPos.containing(top[0], top[1] + 1.0D, top[2]);
             if (level.getBlockState(target).isAir()) {
                 level.setBlock(target, fluid.defaultBlockState(), 2);
@@ -884,15 +911,11 @@ public final class BossArena {
         emitAt(level, ParticleTypes.ELECTRIC_SPARK, tx, ty, tz);
     }
 
-    /** 把"光束散掉后抵达圆环"的方块排进队列：每吸收 1 块 → {@link #ORBIT_MULTIPLIER} 块，错峰抵达。 */
+    /** 把"光束散掉后抵达圆环"的方块排进队列：每挖掉 1 块就排 {@link #ORBIT_MULTIPLIER} 块，错峰抵达。 */
     private static void queueRingBlocks(Summon summon, BlockState state) {
-        int free = ORBIT_CAP - summon.orbitCells.size() - summon.pendingRing.size();
-        if (free <= 0) {
-            return;
-        }
         BlockState safe = noGravityVariant(state);
-        int copies = Math.min(ORBIT_MULTIPLIER, free);
-        for (int copy = 0; copy < copies; copy++) {
+        // 一丝不少：不设上限、不丢弃，全部排队等落环
+        for (int copy = 0; copy < ORBIT_MULTIPLIER; copy++) {
             summon.pendingRing.add(new PendingRing(safe, summon.clock + RING_ARRIVE_DELAY + copy));
         }
     }
@@ -905,65 +928,75 @@ public final class BossArena {
         }
         // 方块比现有环多 → 先往环中间插环，插满了再往外扩
         ensureRingCapacity(summon, summon.orbitCells.size() + summon.pendingRing.size());
-        int budget = RING_ARRIVE_PER_TICK;
+        // 待落环的方块很多时提高吞吐，保证"被挖掉的方块全部落到环上"
+        int budget = Math.min(6000,
+                Math.max(RING_ARRIVE_PER_TICK, summon.pendingRing.size() / 100));
         while (budget > 0 && !summon.pendingRing.isEmpty()
                 && summon.pendingRing.peekFirst().arriveTick() <= summon.clock) {
             PendingRing pending = summon.pendingRing.pollFirst();
             if (!spawnOrbiter(level, data, summon, kind, pending.state())) {
-                return;   // 环满了/放不下
+                // 放不下（环已到上限）：塞回队首，一块都不能丢
+                summon.pendingRing.addFirst(pending);
+                return;
             }
             budget--;
         }
     }
 
-    /** 把一个方块直接放进一个<b>随机</b>的、还有空位的圆环（真实方块，不用实体）。 */
+    /**
+     * 把一个方块直接放进一个<b>随机</b>的、还有空位的圆环（真实方块，不用实体）。
+     * <b>一丝不能少</b>：某格被占用（环交叠）就继续换下一格，直到真正放下去为止。
+     */
     private static boolean spawnOrbiter(ServerLevel level, BossArenaData data, Summon summon,
                                         DivineBoss.Kind kind, BlockState state) {
-        if (summon.orbitCells.size() >= ORBIT_CAP) {
-            return false;
-        }
-        int ringCount = summon.ringRadii.size();
-        int freeRings = 0;
-        for (int r = 0; r < ringCount; r++) {
-            if (summon.ringUsed.get(r) < summon.ringSlots.get(r)) {
-                freeRings++;
+        for (int attempt = 0; attempt < 256; attempt++) {
+            int ringCount = summon.ringRadii.size();
+            if (ringCount <= 0) {
+                return false;
             }
-        }
-        if (freeRings <= 0) {
-            return false;
-        }
-        // 随机挑一个还有空位的环：方块会随机分布在各环上，而不是从内层往外一层层填
-        int pick = level.random.nextInt(freeRings);
-        int ring = -1;
-        for (int r = 0; r < ringCount; r++) {
-            if (summon.ringUsed.get(r) >= summon.ringSlots.get(r)) {
-                continue;
+            if (summon.orbitCells.size() >= ORBIT_CAP) {
+                return false;
             }
-            if (pick-- == 0) {
-                ring = r;
-                break;
+            int freeRings = 0;
+            for (int r = 0; r < ringCount; r++) {
+                if (summon.ringUsed.get(r) < summon.ringSlots.get(r)) {
+                    freeRings++;
+                }
             }
+            if (freeRings <= 0) {
+                return false;   // 现有环都满了：交给调用方先去"加环/外扩"
+            }
+            // 随机挑一个还有空位的环：方块会随机分布在各环上，而不是从内层往外一层层填
+            int pick = level.random.nextInt(freeRings);
+            int ring = -1;
+            for (int r = 0; r < ringCount; r++) {
+                if (summon.ringUsed.get(r) >= summon.ringSlots.get(r)) {
+                    continue;
+                }
+                if (pick-- == 0) {
+                    ring = r;
+                    break;
+                }
+            }
+            if (ring < 0) {
+                return false;
+            }
+            int used = summon.ringUsed.get(ring);
+            summon.ringUsed.set(ring, used + 1);
+            double[] pos = orbitPosition(summon, data, ring, used);
+            BlockPos target = BlockPos.containing(pos[0], pos[1], pos[2]);
+            if (!level.getBlockState(target).isAir()) {
+                continue;   // 这一格被别的环/方块占了：换下一格，不能丢块
+            }
+            level.setBlock(target, state, 2);
+            summon.orbitCells.add(target);
+            summon.ringKeys.add(target.asLong());
+            if (isUsable(kind, state.getBlock())) {
+                summon.usableCells.add(target);
+            }
+            return true;
         }
-        if (ring < 0) {
-            return false;
-        }
-        int used = summon.ringUsed.get(ring);
-        int slot = used / ORBIT_THICKNESS;
-        int layer = used % ORBIT_THICKNESS;
-        // 先占位：即使这一格被别的环占用，进度也一定前进（否则会卡在同一格反复失败）
-        summon.ringUsed.set(ring, used + 1);
-        double[] pos = orbitPosition(summon, data, ring, slot, layer);
-        BlockPos target = BlockPos.containing(pos[0], pos[1], pos[2]);
-        if (!level.getBlockState(target).isAir()) {
-            return true;   // 该格已被占用（环之间重叠），跳过这一块
-        }
-        level.setBlock(target, state, 2);
-        summon.orbitCells.add(target);
-        summon.ringKeys.add(target.asLong());
-        if (isUsable(kind, state.getBlock())) {
-            summon.usableCells.add(target);
-        }
-        return true;
+        return false;
     }
 
     /** 初始化/重置环：恢复成 5 个初始环（25~100 均匀分布）。 */
@@ -971,19 +1004,28 @@ public final class BossArena {
         summon.ringRadii.clear();
         summon.ringUsed.clear();
         summon.ringSlots.clear();
+        summon.ringFat.clear();
+        summon.ringPhase = 0;
+        summon.fatInsertCursor = 0;
         double step = (ORBIT_MAX_RADIUS - ORBIT_MIN_RADIUS) / (ORBIT_INITIAL_RINGS - 1);
         for (int i = 0; i < ORBIT_INITIAL_RINGS; i++) {
-            insertRingAt(summon, i, ORBIT_MIN_RADIUS + i * step);
+            // 第一阶段：初始 5 个环全部用"一格方块"建成
+            insertRingAt(summon, i, ORBIT_MIN_RADIUS + i * step, false);
         }
     }
 
     /** 在 index 处插入一个环（同时补上它的槽位与已用计数）。 */
-    private static void insertRingAt(Summon summon, int index, double radius) {
+    private static void insertRingAt(Summon summon, int index, double radius, boolean fat) {
         summon.ringRadii.add(index, radius);
-        // 槽位 = 周长 × 厚度：一块一格 → 同一环的方块首尾相连
-        summon.ringSlots.add(index,
-                Math.max(12, (int) Math.round(Math.PI * 2.0D * radius)) * ORBIT_THICKNESS);
+        summon.ringFat.add(index, fat);
+        // 槽位 = 周长（一块一格）× 截面方块数（细环 1 块 / 圆柱环 29 块）
+        summon.ringSlots.add(index, orbitSlotsFor(radius) * (fat ? RING_TUBE.length : 1));
         summon.ringUsed.add(index, 0);
+    }
+
+    /** 该半径圆环沿圆周的槽位数（一块一格，保证首尾相连）。 */
+    private static int orbitSlotsFor(double radius) {
+        return Math.max(12, (int) Math.round(Math.PI * 2.0D * radius));
     }
 
     /** 所有环的槽位总数。 */
@@ -996,75 +1038,126 @@ public final class BossArena {
     }
 
     /**
-     * 方块比现有环装得下时：先<b>从最里面一对环的中间开始，在每两个环中间加一个环</b>；
-     * 中间插满了还没放下，就<b>往外扩</b>（外环半径继续加大），直到放得下或达到上限。
+     * 环的构建顺序（三阶段）：
+     * <ol>
+     *   <li><b>阶段 0</b>：先用"一格方块"把初始 5 个环建满；</li>
+     *   <li><b>阶段 1</b>：初始 5 环装不下后，<b>由外向内</b>依次插入"横截面半径 3"的圆柱环；</li>
+     *   <li><b>阶段 2</b>：还装不下，再做"不均匀"的通用构建（中间插环 / 往外扩）。</li>
+     * </ol>
      */
     private static void ensureRingCapacity(Summon summon, int needed) {
+        if (totalRingSlots(summon) >= needed) {
+            return;
+        }
+        // 阶段 0：初始 5 个细环填满前，不加任何新环
+        if (summon.ringPhase == 0) {
+            summon.ringPhase = 1;
+            summon.fatInsertCursor = 0;
+        }
+        // 阶段 1：由外向内，在相邻环之间插入 3 格半径的圆柱环
+        if (summon.ringPhase == 1) {
+            int guard = 0;
+            while (totalRingSlots(summon) < needed && guard++ < RING_SAFETY_MAX_RINGS) {
+                if (!insertFatRingOuterToInner(summon)) {
+                    summon.ringPhase = 2;
+                    break;
+                }
+            }
+            if (totalRingSlots(summon) >= needed) {
+                return;
+            }
+        }
+        // 阶段 2：不均匀构建（先中间插环，插不下再往外扩）
         int guard = 0;
         while (totalRingSlots(summon) < needed
-                && summon.ringRadii.size() < ORBIT_MAX_RINGS && guard++ < 64) {
+                && summon.ringRadii.size() < RING_SAFETY_MAX_RINGS && guard++ < 4096) {
             if (!insertMidRing(summon)) {
                 extendOutwardRing(summon);
             }
         }
     }
 
-    /** 在"每两个环中间"插一个环，从最内层的一对开始。 */
-    private static boolean insertMidRing(Summon summon) {
-        for (int i = 0; i + 1 < summon.ringRadii.size(); i++) {
+    /** 阶段 1：从最外一对环开始往内，在每两个环中间插一个 3 格半径的圆柱环。 */
+    private static boolean insertFatRingOuterToInner(Summon summon) {
+        int n = summon.ringRadii.size();
+        for (int g = summon.fatInsertCursor; g < n - 1; g++) {
+            int i = n - 2 - g;   // 0 = 最外一对
             double a = summon.ringRadii.get(i);
             double b = summon.ringRadii.get(i + 1);
-            if (b - a < 1.5D) {
-                continue;   // 两环太近，插不下新环
+            if (b - a < RING_MIN_GAP * 2.0D) {
+                continue;
             }
-            insertRingAt(summon, i + 1, (a + b) / 2.0D);
+            insertRingAt(summon, i + 1, (a + b) / 2.0D, true);
+            summon.fatInsertCursor = g + 1;
             return true;
         }
         return false;
     }
 
-    /** 环中间都插满了还不够：最外环继续往外扩。 */
+    /** 阶段 2：在"每两个环中间"插一个圆柱环，从最内层的一对开始。 */
+    private static boolean insertMidRing(Summon summon) {
+        for (int i = 0; i + 1 < summon.ringRadii.size(); i++) {
+            double a = summon.ringRadii.get(i);
+            double b = summon.ringRadii.get(i + 1);
+            if (b - a < RING_MIN_GAP * 2.0D) {
+                continue;   // 间距小于 18 就插不下（插进去两边都不足 9 格）
+            }
+            insertRingAt(summon, i + 1, (a + b) / 2.0D, true);
+            return true;
+        }
+        return false;
+    }
+
+    /** 阶段 2：环中间都插满了还不够：最外环继续往外扩（间距至少 9 格）。 */
     private static void extendOutwardRing(Summon summon) {
         int n = summon.ringRadii.size();
         double last = summon.ringRadii.get(n - 1);
-        double gap = n >= 2 ? last - summon.ringRadii.get(n - 2) : 18.75D;
-        if (last + gap > ORBIT_MAX_RADIUS_LIMIT) {
-            gap = Math.max(2.0D, ORBIT_MAX_RADIUS_LIMIT - last);
+        double gap = n >= 2 ? Math.max(RING_MIN_GAP, last - summon.ringRadii.get(n - 2))
+                : RING_MIN_GAP * 2.0D;
+        if (last + gap > RING_SAFETY_MAX_RADIUS) {
+            gap = RING_MIN_GAP;
         }
-        insertRingAt(summon, n, last + gap);
+        insertRingAt(summon, n, last + gap, true);
+    }
+
+    /** 该环每个圆周格子对应多少块方块（细环 1 块 / 圆柱环 29 块）。 */
+    private static int cellsPerSlot(Summon summon, int ring) {
+        return Boolean.TRUE.equals(summon.ringFat.get(ring)) ? RING_TUBE.length : 1;
     }
 
     /**
-     * 圆环上某个方块的最终位置：环可以<b>倾斜</b>（内平外斜），
-     * 也可以有<b>厚度</b>（沿环法线叠 {@link #ORBIT_THICKNESS} 层）。
+     * 圆环上某个方块的最终位置：细环就是一格，圆柱环则在半径 3 的管状截面内分布。
      */
-    private static double[] orbitPosition(Summon summon, BossArenaData data, int ring, int slot,
-                                          int layer) {
+    private static double[] orbitPosition(Summon summon, BossArenaData data, int ring, int cellIndex) {
         double radius = summon.ringRadii.get(ring);
-        int slots = Math.max(12, (int) Math.round(Math.PI * 2.0D * radius));
+        int slots = orbitSlotsFor(radius);
+        int perSlot = cellsPerSlot(summon, ring);
+        int slot = cellIndex / perSlot;
+        int[] tube = perSlot > 1 ? RING_TUBE[cellIndex % perSlot] : new int[]{0, 0};
         double theta = (slot + 0.5D) / slots * Math.PI * 2.0D;
         double tiltRatio = Math.max(0.0D, Math.min(1.0D,
                 (radius - ORBIT_MIN_RADIUS) / (ORBIT_MAX_RADIUS - ORBIT_MIN_RADIUS)));
         double tilt = Math.toRadians(ORBIT_MAX_TILT * tiltRatio);
         double yaw = Math.toRadians(Math.floorMod(arenaSeed(data) + ring * 77L, 360L));
+        double tubeRadius = radius + tube[0];
         // 先绕 X 轴倾斜，再绕 Y 轴转向
-        double px = Math.cos(theta) * radius;
-        double py = -Math.sin(theta) * radius * Math.sin(tilt);
-        double pz = Math.sin(theta) * radius * Math.cos(tilt);
+        double px = Math.cos(theta) * tubeRadius;
+        double py = -Math.sin(theta) * tubeRadius * Math.sin(tilt);
+        double pz = Math.sin(theta) * tubeRadius * Math.cos(tilt);
         double rx = px * Math.cos(yaw) + pz * Math.sin(yaw);
         double rz = -px * Math.sin(yaw) + pz * Math.cos(yaw);
-        // 环的法线方向（厚度往这个方向叠）
-        double nx = Math.sin(tilt) * Math.sin(yaw);
-        double ny = Math.cos(tilt);
-        double nz = Math.sin(tilt) * Math.cos(yaw);
-        double offset = layer - (ORBIT_THICKNESS - 1) / 2.0D;
-        // 高度抖动按"半径"计算而不是环号：中途插环时已有环的高度不会跟着变
-        int heightHash = ((int) Math.round(radius) * 7) % 13 - 6;
-        double centerY = orbitCenterY(data) + heightHash / 6.0D * ORBIT_HEIGHT_JITTER;
+        // 竖直方向按半径由内向外逐层抬高：每环一个高度，相邻环不会上下重叠（限制在世界高度内）
+        double ratio = (radius - ORBIT_MIN_RADIUS)
+                / Math.max(1.0E-6D, ORBIT_MAX_RADIUS - ORBIT_MIN_RADIUS);
+        double centerY = orbitCenterY(data) + (ratio - 0.5D) * RING_VERTICAL_SPAN;
+        double arena = Double.isNaN(data.arenaY()) ? 64.0D : data.arenaY();
+        double minY = arena + 8.0D;
+        double maxY = 300.0D;
+        centerY = Math.max(minY, Math.min(maxY, centerY));
         return new double[]{
-                data.siteX() + 0.5D + rx + nx * offset,
-                centerY + py + ny * offset,
-                data.siteZ() + 0.5D + rz + nz * offset};
+                data.siteX() + 0.5D + rx,
+                centerY + py + tube[1],
+                data.siteZ() + 0.5D + rz};
     }
 
     /** 把有重力的方块换成没有重力的相似方块（沙子 → 砂岩、砂砾 → 圆石…）。 */
@@ -1759,8 +1852,14 @@ public final class BossArena {
         boolean rotationStopped;
         /** 连续失败次数（兜底也失败就放弃仪式，避免每 tick 报错） */
         int failures;
-        /** 圆环半径列表：初始 5 个，方块放不下时先往环与环中间插，再往外扩 */
+        /** 圆环半径列表：先建初始 5 个"一格方块"的细环，不够再加 3 格圆柱环，最后不均匀外扩 */
         final List<Double> ringRadii = new ArrayList<>();
+        /** 每个环是不是"半径 3 的圆柱环"（false = 一格方块的细环） */
+        final List<Boolean> ringFat = new ArrayList<>();
+        /** 环构建阶段：0 = 初始 5 细环；1 = 由外向内加 3 格圆柱环；2 = 不均匀构建 */
+        int ringPhase;
+        /** 阶段 1 里下一个要插环的间隙序号（0 = 最外一对） */
+        int fatInsertCursor;
         /** 每个环已占用的方块数（含厚度层） */
         final List<Integer> ringUsed = new ArrayList<>();
         /** 每个环的槽位总数（周长 × 厚度） */
