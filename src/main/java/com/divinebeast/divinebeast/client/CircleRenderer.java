@@ -73,16 +73,16 @@ public final class CircleRenderer {
         if (!active && fade <= 0.01F) {
             return;
         }
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null) {
+            return;
+        }
         if (!active) {
             fade -= 0.025F;   // 结束时淡出
         }
-        MultiBufferSource buffers = event.getMultiBufferSource();
-        if (buffers == null) {
-            return;
-        }
-        if (Minecraft.getInstance().level == null) {
-            return;
-        }
+        // 1.20.1 的 RenderLevelStageEvent 没有 getMultiBufferSource()，
+        // 必须从 Minecraft#renderBuffers() 自己取 BufferSource 再按 RenderType 批量提交
+        MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         Vec3 camera = event.getCamera().getPosition();
         PoseStack pose = event.getPoseStack();
         pose.pushPose();
@@ -103,6 +103,7 @@ public final class CircleRenderer {
             drawShape(buffer, matrix, radius * 1.002D, sides, color, alpha * 0.55F);
         }
         pose.popPose();
+        buffers.endBatch(RenderType.lines());
     }
 
     private static double[][] ringsFor(int kindIndex) {
