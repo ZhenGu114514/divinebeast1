@@ -288,6 +288,16 @@ public final class ModItems {
                     new Item.Properties().stacksTo(1)));
 
     // ------------------------------------------------------------------
+    // 三个 boss 的传送器：对应罗盘 + 下界之星合成，右键直接传送到基岩平台/场地
+    // ------------------------------------------------------------------
+    public static final RegistryObject<Item> SELF_TELEPORTER = ITEMS.register("self_teleporter",
+            () -> new ArenaTeleporterItem(com.divinebeast.divinebeast.boss.DivineBoss.Kind.SELF));
+    public static final RegistryObject<Item> BEAST_TELEPORTER = ITEMS.register("beast_teleporter",
+            () -> new ArenaTeleporterItem(com.divinebeast.divinebeast.boss.DivineBoss.Kind.BEAST));
+    public static final RegistryObject<Item> HE_TELEPORTER = ITEMS.register("he_teleporter",
+            () -> new ArenaTeleporterItem(com.divinebeast.divinebeast.boss.DivineBoss.Kind.HE));
+
+    // ------------------------------------------------------------------
     // 三个中立 boss 的刷怪蛋（野外那三只由 BossArena 自动在 1000 格外召唤；
     // 刷怪蛋只是为了方便你随时手动召唤来测试，不会触发清场铺地）
     // ------------------------------------------------------------------
@@ -334,6 +344,7 @@ public final class ModItems {
             BEAST_STAIRS_ITEM, BEAST_SLAB_ITEM, BEAST_WALL_ITEM,
             HE_STAIRS_ITEM, HE_SLAB_ITEM, HE_WALL_ITEM,
             SELF_COMPASS, BEAST_COMPASS, HE_COMPASS,
+            SELF_TELEPORTER, BEAST_TELEPORTER, HE_TELEPORTER,
             SELF_BOSS_SPAWN_EGG, BEAST_BOSS_SPAWN_EGG, HE_BOSS_SPAWN_EGG);
 
     public static final RegistryObject<CreativeModeTab> TAB =

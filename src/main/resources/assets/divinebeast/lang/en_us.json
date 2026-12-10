@@ -545,5 +545,8 @@
   "divinebeast.ftb.obtain.grief": "Kill your first neutral/passive creature (once per save).",
   "divinebeast.ftb.obtain.pain": "Kill your first hostile creature (once per save).",
   "divinebeast.ftb.obtain.true_heart": "Craft: Grief + Pain (recipe unlocked after He Extreme).",
-  "divinebeast.ftb.obtain.he_true": "Die while True Heart is equipped and choose Find-the-Self in the ascension choice"
+  "divinebeast.ftb.obtain.he_true": "Die while True Heart is equipped and choose Find-the-Self in the ascension choice",
+  "item.divinebeast.self_teleporter": "Teleporter of Self",
+  "item.divinebeast.beast_teleporter": "Teleporter of Beast",
+  "item.divinebeast.he_teleporter": "Teleporter of Him"
 }

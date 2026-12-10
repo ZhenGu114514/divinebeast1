@@ -546,5 +546,8 @@
   "divinebeast.ftb.obtain.grief": "击杀你的第一只中立/被动生物（每档一次）。",
   "divinebeast.ftb.obtain.pain": "击杀你的第一只敌对生物（每档一次）。",
   "divinebeast.ftb.obtain.true_heart": "合成：悲 + 伤（获得「祂者极」后解锁配方）。",
-  "divinebeast.ftb.obtain.he_true": "佩戴「本心」时身死，在证悟抉择中选择「找回自我」"
+  "divinebeast.ftb.obtain.he_true": "佩戴「本心」时身死，在证悟抉择中选择「找回自我」",
+  "item.divinebeast.self_teleporter": "『我』传送器",
+  "item.divinebeast.beast_teleporter": "『兽』传送器",
+  "item.divinebeast.he_teleporter": "『祂』传送器"
 }

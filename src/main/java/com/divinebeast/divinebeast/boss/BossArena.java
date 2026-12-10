@@ -260,8 +260,39 @@ public final class BossArena {
             radius += 6.0D + random.nextDouble() * 13.0D;   // 圈与圈的间距不均匀
             ring++;
         }
-        return null;
+        // 末地：没有装饰圈的位置也随机换成末地各种方块 → 场地更杂乱、不那么规律
+        return endChaosBlock(kind, seed, x, z);
     }
+
+    /**
+     * 末地场地"杂乱化"：用末地原有的石质方块（末地石 / 末地石砖）加黑曜石，
+     * 以"块状噪声"随机成片替换，约 70% 的地面会变成深浅不一的斑块，看起来更杂乱。
+     */
+    private static BlockState endChaosBlock(DivineBoss.Kind kind, long seed, int x, int z) {
+        if (kind != DivineBoss.Kind.HE) {
+            return null;
+        }
+        // 先用大格子（4×4 一片）决定这一片是否换材质，再用坐标哈希决定换成哪种
+        int cellX = Math.floorDiv(x, 4);
+        int cellZ = Math.floorDiv(z, 4);
+        long cellHash = seed ^ (cellX * 341873128712L) ^ (cellZ * 132897987541L) ^ 0x2545F4914F6CDD1DL;
+        if (Math.floorMod(cellHash, 100L) >= 70L) {
+            return null;   // 约 70% 的片区被替换
+        }
+        long blockHash = seed ^ (x * 73856093L) ^ (z * 19349663L) ^ 0x5DEECE66DL;
+        // 有约 15% 的点额外强制换成黑曜石，形成零散黑斑
+        if (Math.floorMod(blockHash, 100L) < 15L) {
+            return Blocks.OBSIDIAN.defaultBlockState();
+        }
+        Block[] palette = HE_CHAOS_PALETTE;
+        int index = (int) Math.floorMod(blockHash / 100L, (long) palette.length);
+        return palette[index].defaultBlockState();
+    }
+
+    /** 末地杂乱地面用的方块：末地石 / 末地石砖 / 黑曜石。 */
+    private static final Block[] HE_CHAOS_PALETTE = {
+            Blocks.END_STONE, Blocks.END_STONE_BRICKS, Blocks.OBSIDIAN
+    };
 
     /** 「我」：只有纯石头 / 圆石算"石制基材"（闪长岩 / 安山岩 / 深板岩都不算） */
     private static final Block[] SELF_SOURCES = {
@@ -547,6 +578,8 @@ public final class BossArena {
         int y = crystalY(level, x, z);
         // 水晶出现前先把上一场可能残留的圆环方块清掉：细环必须等水晶被打碎后才开始建
         clearLeftoverRings(level, data);
+        // 场地生成前：水晶下方 5 格生成一个半径 5 的基岩圆形平台
+        buildBedrockPad(level, x, y - 5, z);
         EndCrystal crystal = new EndCrystal(level, x + 0.5D, y, z + 0.5D);
         crystal.setShowBottom(false);
         level.addFreshEntity(crystal);
@@ -575,8 +608,23 @@ public final class BossArena {
         temp.ringSlots.clear();
     }
 
-    /**
-     * 水晶所在高度：主世界 / 末地固定 <b>300 格高</b>。
+    /** 水晶下方 5 格的半径 5 基岩圆盘（传送器的落点 / 场地生成前的落脚点）。 */
+    private static void buildBedrockPad(ServerLevel level, int centerX, int y, int centerZ) {
+        int radius = 5;
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                if (dx * dx + dz * dz > radius * radius) {
+                    continue;
+                }
+                level.setBlock(new BlockPos(centerX + dx, y, centerZ + dz),
+                        Blocks.BEDROCK.defaultBlockState(), 2);
+            }
+        }
+        LOGGER.info("[divinebeast] {} 已在 ({}, {}, {}) 生成半径 {} 的基岩平台",
+                level.dimension().location(), centerX, y, centerZ, radius);
+    }
+
+    /** 水晶所在高度：主世界 / 末地固定 <b>300 格高</b>。
      * 地狱：Java 版可以在地狱基岩层上方放置实体，所以同样放到"建筑上限附近"
      * （通常 254 格），同时保证不低于顶层基岩之上三格。
      */
@@ -1541,8 +1589,9 @@ public final class BossArena {
             Blocks.RED_NETHER_BRICKS, Blocks.QUARTZ_BLOCK, Blocks.CHISELED_QUARTZ_BLOCK,
             Blocks.QUARTZ_BRICKS, Blocks.QUARTZ_PILLAR, Blocks.SMOOTH_QUARTZ
     };
+    /** 末地地面用：末地原有的末地石 / 末地石砖 + 黑曜石（同心圆装饰保留） */
     private static final Block[] HE_SPIKE = {
-            Blocks.END_STONE, Blocks.END_STONE_BRICKS, Blocks.PURPUR_BLOCK, Blocks.PURPUR_PILLAR
+            Blocks.END_STONE, Blocks.END_STONE_BRICKS, Blocks.OBSIDIAN
     };
 
     private static Block[] spikePaletteFor(DivineBoss.Kind kind) {

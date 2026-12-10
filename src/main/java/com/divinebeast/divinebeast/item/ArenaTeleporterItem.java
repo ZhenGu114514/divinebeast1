@@ -1,0 +1,60 @@
+package com.divinebeast.divinebeast.item;
+
+import com.divinebeast.divinebeast.boss.BossArenaData;
+import com.divinebeast.divinebeast.boss.DivineBoss;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+
+/**
+ * 三个 boss 的传送器：右键立刻传送到对应维度的竞技场。
+ *
+ * <p>场地还没生成时传送到"末影水晶下方 5 格的基岩平台"上方；场地已完成则传送到场地中心。
+ */
+public class ArenaTeleporterItem extends Item {
+
+    private final DivineBoss.Kind kind;
+
+    public ArenaTeleporterItem(DivineBoss.Kind kind) {
+        super(new Item.Properties().stacksTo(1));
+        this.kind = kind;
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (level.isClientSide || !(player instanceof ServerPlayer serverPlayer)) {
+            return InteractionResultHolder.success(stack);
+        }
+        ServerLevel target = switch (kind) {
+            case SELF -> serverPlayer.server.getLevel(Level.OVERWORLD);
+            case BEAST -> serverPlayer.server.getLevel(Level.NETHER);
+            case HE -> serverPlayer.server.getLevel(Level.END);
+        };
+        if (target == null) {
+            return InteractionResultHolder.fail(stack);
+        }
+        BossArenaData data = BossArenaData.of(target);
+        double x = data.siteX() + 0.5D;
+        double z = data.siteZ() + 0.5D;
+        double y;
+        if (data.isSpawned() || data.phase() == 4) {
+            // 场地已经建好：直接传到场地中心
+            y = Double.isNaN(data.arenaY()) ? target.getSeaLevel() + 1.0D : data.arenaY();
+        } else {
+            // 场地还没生成：传到水晶下方 5 格的基岩平台上方
+            double crystalY = data.crystalY();
+            if (Double.isNaN(crystalY) || crystalY <= 0.0D) {
+                crystalY = Math.min(300.0D, target.getMaxBuildHeight() - 2.0D);
+            }
+            y = crystalY - 5.0D + 1.0D;
+        }
+        serverPlayer.teleportTo(target, x, y, z, serverPlayer.getYRot(), serverPlayer.getXRot());
+        return InteractionResultHolder.success(stack);
+    }
+}
