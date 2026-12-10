@@ -2,6 +2,7 @@ package com.divinebeast.divinebeast.boss;
 
 import com.divinebeast.divinebeast.net.ArenaInfoMessage;
 import com.divinebeast.divinebeast.net.BigTitleMessage;
+import com.divinebeast.divinebeast.net.CircleRenderMessage;
 import com.divinebeast.divinebeast.net.Networking;
 import com.divinebeast.divinebeast.net.ShakeScreenMessage;
 import net.minecraft.core.BlockPos;
@@ -289,6 +290,47 @@ public final class BossArena {
             Blocks.END_STONE, Blocks.END_STONE_BRICKS, Blocks.PURPUR_BLOCK,
             Blocks.PURPUR_PILLAR, Blocks.CHORUS_PLANT, Blocks.OBSIDIAN, Blocks.END_ROD
     };
+    /** 主世界预建圆环：主世界能见到的绝大多数自然/结构方块（泥土树木花草 + 海底神殿等） */
+    private static final Block[] SELF_RING_PALETTE = {
+            Blocks.DIRT, Blocks.GRASS_BLOCK, Blocks.COARSE_DIRT, Blocks.PODZOL, Blocks.MYCELIUM,
+            Blocks.SANDSTONE, Blocks.RED_SANDSTONE, Blocks.CLAY, Blocks.MOSS_BLOCK,
+            Blocks.STONE, Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.GRANITE,
+            Blocks.DIORITE, Blocks.ANDESITE, Blocks.DEEPSLATE,
+            Blocks.OAK_LOG, Blocks.BIRCH_LOG, Blocks.SPRUCE_LOG,
+            Blocks.OAK_LEAVES, Blocks.BIRCH_LEAVES, Blocks.SPRUCE_LEAVES,
+            Blocks.OAK_PLANKS, Blocks.BIRCH_PLANKS, Blocks.SPRUCE_PLANKS,
+            Blocks.POPPY, Blocks.DANDELION, Blocks.CORNFLOWER, Blocks.OXEYE_DAISY, Blocks.FERN,
+            // 海底神殿
+            Blocks.PRISMARINE, Blocks.PRISMARINE_BRICKS, Blocks.DARK_PRISMARINE, Blocks.SEA_LANTERN,
+            Blocks.BRICKS, Blocks.BOOKSHELF, Blocks.HAY_BLOCK, Blocks.MELON, Blocks.PUMPKIN,
+            Blocks.PACKED_ICE, Blocks.TERRACOTTA, Blocks.GLASS, Blocks.WHITE_WOOL
+    };
+    /** 下界预建圆环：下界能见到的绝大多数方块（下界岩 / 灵魂 / 菌类 / 黑石 / 骨块…） */
+    private static final Block[] BEAST_RING_PALETTE = {
+            Blocks.NETHERRACK, Blocks.SOUL_SAND, Blocks.SOUL_SOIL,
+            Blocks.CRIMSON_NYLIUM, Blocks.WARPED_NYLIUM,
+            Blocks.CRIMSON_STEM, Blocks.WARPED_STEM,
+            Blocks.CRIMSON_PLANKS, Blocks.WARPED_PLANKS,
+            Blocks.NETHER_WART_BLOCK, Blocks.WARPED_WART_BLOCK,
+            Blocks.GLOWSTONE, Blocks.SHROOMLIGHT, Blocks.MAGMA_BLOCK,
+            Blocks.OBSIDIAN, Blocks.CRYING_OBSIDIAN,
+            Blocks.BASALT, Blocks.SMOOTH_BASALT, Blocks.POLISHED_BASALT,
+            Blocks.BLACKSTONE, Blocks.POLISHED_BLACKSTONE, Blocks.POLISHED_BLACKSTONE_BRICKS,
+            Blocks.GILDED_BLACKSTONE, Blocks.BONE_BLOCK,
+            Blocks.NETHER_BRICKS, Blocks.CRACKED_NETHER_BRICKS, Blocks.CHISELED_NETHER_BRICKS,
+            Blocks.RED_NETHER_BRICKS,
+            Blocks.QUARTZ_BLOCK, Blocks.QUARTZ_BRICKS, Blocks.NETHER_GOLD_ORE,
+            Blocks.ANCIENT_DEBRIS
+    };
+
+    /** 各维度预建圆环使用的方块集合。 */
+    private static Block[] ringPaletteFor(DivineBoss.Kind kind) {
+        return switch (kind) {
+            case SELF -> SELF_RING_PALETTE;
+            case BEAST -> BEAST_RING_PALETTE;
+            case HE -> END_RING_PALETTE;
+        };
+    }
     /** 已经预先建好、等待仪式接管的维度 */
     private static final java.util.Set<ResourceKey<Level>> END_PREBUILT_READY = new java.util.HashSet<>();
 
@@ -510,11 +552,13 @@ public final class BossArena {
         level.addFreshEntity(crystal);
         data.setCrystal(crystal.getUUID(), y);
         data.setPhase(PHASE_CRYSTAL);
-        if (kind == DivineBoss.Kind.HE) {
-            // 末地场地贴近建造极限：先把预期台面高度写进存档，圆环高度才和之后一致
-            data.setArenaY(level.getMinBuildHeight() + FLOOR_DEPTH);
-            END_PREBUILDS.put(level.dimension(), new EndRingPrebuild());
-        }
+        // 所有维度：水晶打碎前先建 5 个"本世界方块"的圆柱环；
+        // 预先确定台面高度，圆环高度才和之后仪式一致
+        int expectedY0 = (Level.OVERWORLD.equals(level.dimension()) || Level.END.equals(level.dimension()))
+                ? FLOOR_DEPTH - 1
+                : findGround(level, x, z);
+        data.setArenaY(expectedY0 + 1.0D);
+        END_PREBUILDS.put(level.dimension(), new EndRingPrebuild());
         broadcast(level, Component.translatable("divinebeast.msg.boss.crystal", bossName(kind)));
         LOGGER.info("[divinebeast] {} 场地的末影水晶已投放于 ({}, {}, {})",
                 level.dimension().location(), x, y, z);
@@ -561,6 +605,9 @@ public final class BossArena {
         data.clearCrystal();
         data.setPhase(PHASE_RITUAL);
         SUMMONS.put(level.dimension(), new Summon());
+        // 法阵改由客户端自绘发光线条：这里只通知客户端"开始画"
+        Networking.sendToAll(new CircleRenderMessage(kindFor(level.dimension()) == null ? 0
+                : kindFor(level.dimension()).ordinal(), data.siteX(), data.siteZ(), circleY(data), true));
         broadcast(level, Component.translatable("divinebeast.msg.boss.ritual"));
         LOGGER.info("[divinebeast] {} 的召唤仪式开始", level.dimension().location());
     }
@@ -655,6 +702,9 @@ public final class BossArena {
                     if (summon.timer >= PILLAR_TICKS && summon.bossSpawned) {
                         summon.stage = STAGE_FADE;
                         summon.timer = 0;
+                        // 法阵开始消散：通知客户端淡出
+                        Networking.sendToAll(new CircleRenderMessage(kind.ordinal(),
+                                data.siteX(), data.siteZ(), circleY(data), false));
                     }
                 }
                 case STAGE_FADE -> {
@@ -699,6 +749,8 @@ public final class BossArena {
                 LOGGER.error("[divinebeast] 召唤仪式连续失败，放弃演出并结束仪式");
                 data.setPhase(PHASE_DONE);
                 SUMMONS.remove(level.dimension());
+                Networking.sendToAll(new CircleRenderMessage(kind.ordinal(),
+                        data.siteX(), data.siteZ(), circleY(data), false));
                 return;
             }
             summon.stage = STAGE_FALLBACK;
@@ -746,7 +798,7 @@ public final class BossArena {
                 job.cursor++;
                 BlockState decor = decorBlock(kind, job.seed, job.centerX, job.centerZ, x, z);
                 BlockState state = decor != null ? decor
-                        : pickBlock(kind, job.seed, x, job.y0, z);
+                        : pickSpikeBlock(kind, job.seed, x, job.y0, z);
                 for (int layer = 0; layer < FLOOR_DEPTH; layer++) {
                     BlockPos pos = new BlockPos(x, job.y0 - layer, z);
                     level.setBlock(pos, state, 2);
@@ -780,16 +832,11 @@ public final class BossArena {
                 old.discard();
             }
         }
-        // 末地：水晶打碎前已经建好的 5 个圆柱环不清理、继续建完；
+        // 三个维度都一样：水晶打碎前建好的 5 个圆柱环不清理、继续建完；
         // 仪式清出来的方块再去建"其余的环"
-        boolean isEnd = kind == DivineBoss.Kind.HE;
-        if (isEnd) {
-            END_PREBUILT_READY.remove(level.dimension());
-            if (!END_PREBUILDS.containsKey(level.dimension())) {
-                END_PREBUILDS.put(level.dimension(), new EndRingPrebuild());
-            }
-        } else {
-            clearRings(level, data, summon);
+        END_PREBUILT_READY.remove(level.dimension());
+        if (!END_PREBUILDS.containsKey(level.dimension())) {
+            END_PREBUILDS.put(level.dimension(), new EndRingPrebuild());
         }
         summon.orbitCells.clear();
         summon.ringKeys.clear();
@@ -799,17 +846,9 @@ public final class BossArena {
         summon.job.cleanCursor = -1;
         summon.job.fluidCursor = -1;
         resetRings(summon);
-        if (isEnd) {
-            adoptEndRings(data, summon, kind);
-            LOGGER.info("[divinebeast] {} 接管末地预建圆环（{} 环），清出的方块将用于其余环",
-                    level.dimension().location(), summon.ringRadii.size());
-        } else {
-            Block[] palette = paletteFor(kind);
-            for (int i = 0; i < ORBIT_BASE_FILL; i++) {
-                spawnOrbiter(level, data, summon, kind,
-                        palette[level.random.nextInt(palette.length)].defaultBlockState());
-            }
-        }
+        adoptEndRings(data, summon, kind);
+        LOGGER.info("[divinebeast] {} 接管水晶打碎前预建的圆环（{} 环），清出的方块将用于其余环",
+                level.dimension().location(), summon.ringRadii.size());
         LOGGER.info("[divinebeast] {} 法阵开始吸收场地（至少 {} tick，开场先摆 {} 块方块组成 {} 个环）",
                 level.dimension().location(), ABSORB_MIN_TICKS, ORBIT_BASE_FILL,
                 summon.ringRadii.size());
@@ -1535,11 +1574,11 @@ public final class BossArena {
         }
     }
 
-    /** 末地预建推进：每 tick 最多放 3000 块，由内向外把 5 个圆柱环建满。 */
+    /** 预建推进：每 tick 最多放 3000 块，由内向外把 5 个圆柱环建满（三个维度通用）。 */
     private static void advanceEndRingPrebuild(ServerLevel level, BossArenaData data,
                                                DivineBoss.Kind kind) {
         EndRingPrebuild job = END_PREBUILDS.get(level.dimension());
-        if (job == null || kind != DivineBoss.Kind.HE) {
+        if (job == null) {
             return;
         }
         int budget = 3000;
@@ -1549,7 +1588,8 @@ public final class BossArena {
                 double[] pos = orbitPosition(job.summon, data, job.ring, job.cell);
                 BlockPos target = BlockPos.containing(pos[0], pos[1], pos[2]);
                 if (level.getBlockState(target).isAir()) {
-                    level.setBlock(target, endRingBlock(target, job.ring, job.cell), 2);
+                    level.setBlock(target,
+                            prebuildRingBlock(kind, target, job.ring, job.cell), 2);
                 }
                 job.cell++;
                 budget--;
@@ -1562,21 +1602,29 @@ public final class BossArena {
         if (job.ring >= job.summon.ringRadii.size()) {
             END_PREBUILDS.remove(level.dimension());
             END_PREBUILT_READY.add(level.dimension());
-            LOGGER.info("[divinebeast] {} 末地圆环已在水晶打碎前建好（5 个圆柱环）",
+            LOGGER.info("[divinebeast] {} 圆环已在水晶打碎前建好（5 个圆柱环）",
                     level.dimension().location());
         }
     }
 
-    /** 末地圆环的方块：末地石 / 末地石砖 / 紫珀 / 紫珀柱 / 紫颂植物 / 黑曜石 / 末地烛。 */
-    private static BlockState endRingBlock(BlockPos pos, int ring, int cell) {
+    /** 预建圆环的方块：按维度从"本世界方块"里按坐标哈希随机取（树叶设为持久不掉落）。 */
+    private static BlockState prebuildRingBlock(DivineBoss.Kind kind, BlockPos pos,
+                                                int ring, int cell) {
+        Block[] palette = ringPaletteFor(kind);
         long hash = pos.asLong() * 341873128712L
                 ^ ring * 132897987541L ^ cell * 2654435761L;
-        int index = (int) Math.floorMod(hash, (long) END_RING_PALETTE.length);
-        return END_RING_PALETTE[index].defaultBlockState();
+        int index = (int) Math.floorMod(hash, (long) palette.length);
+        BlockState state = palette[index].defaultBlockState();
+        if (state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.PERSISTENT)) {
+            state = state.setValue(
+                    net.minecraft.world.level.block.state.properties.BlockStateProperties.PERSISTENT, true);
+        }
+        return state;
     }
 
-    /** 把末地预先建好的 5 个圆柱环登记为仪式的初始圆环（已满、不可再填）。 */
+    /** 把水晶打碎前建好的 5 个圆柱环登记为仪式的初始圆环（已满、不可再填）。 */
     private static void adoptEndRings(BossArenaData data, Summon summon, DivineBoss.Kind kind) {
+        Block[] palette = ringPaletteFor(kind);
         for (int ring = 0; ring < summon.ringRadii.size(); ring++) {
             increaseRingStage(summon, ring, 3);
             int capacity = summon.ringSlots.get(ring);
@@ -1586,8 +1634,8 @@ public final class BossArena {
                 BlockPos target = BlockPos.containing(pos[0], pos[1], pos[2]);
                 summon.orbitCells.add(target);
                 summon.ringKeys.add(target.asLong());
-                BlockState state = END_RING_PALETTE[(int) Math.floorMod(
-                        target.asLong() ^ (ring * 31L) ^ cell, (long) END_RING_PALETTE.length)]
+                BlockState state = palette[(int) Math.floorMod(
+                        target.asLong() ^ (ring * 31L) ^ cell, (long) palette.length)]
                         .defaultBlockState();
                 if (isUsable(kind, state.getBlock())) {
                     summon.usableCells.add(target);
@@ -1713,7 +1761,7 @@ public final class BossArena {
             summon.ringKeys.remove(pos.asLong());
             return state;
         }
-        return pickBlock(kind, seed, x, y, z);
+        return pickSpikeBlock(kind, seed, x, y, z);
     }
 
     /**
@@ -1777,7 +1825,7 @@ public final class BossArena {
                 int x = block.x();
                 int y = job.y0 + block.y();
                 int z = block.z();
-                level.setBlock(new BlockPos(x, y, z), pickSpikeBlock(kind, job.seed, x, y, z), 2);
+                level.setBlock(new BlockPos(x, y, z), pickBlock(kind, job.seed, x, y, z), 2);
                 job.protectedKeys.add(new BlockPos(x, y, z).asLong());
                 budget--;
             }
@@ -1938,6 +1986,12 @@ public final class BossArena {
      */
     private static void emitCircle(ServerLevel level, DivineBoss.Kind kind, BossArenaData data,
                                    int tick) {
+        // 法阵已改为客户端自绘发光线条（CircleRenderer），不再发粒子包
+    }
+
+    /** 旧的粒子法阵绘制（保留以便回退，当前不调用）。 */
+    private static void emitParticleCircleUnused(ServerLevel level, DivineBoss.Kind kind,
+                                                 BossArenaData data, int tick) {
         double cx = data.siteX() + 0.5D;
         double cz = data.siteZ() + 0.5D;
         double cy = circleY(data);
@@ -2015,6 +2069,12 @@ public final class BossArena {
      */
     private static void emitFadingCircle(ServerLevel level, DivineBoss.Kind kind, BossArenaData data,
                                          int tick) {
+        // 消散效果也交给客户端自绘线条淡出（CircleRenderer 收到 active=false 后自动淡出）
+    }
+
+    /** 旧的粒子消散绘制（保留以便回退，当前不调用）。 */
+    private static void emitParticleFadeUnused(ServerLevel level, DivineBoss.Kind kind,
+                                               BossArenaData data, int tick) {
         double cx = data.siteX() + 0.5D;
         double cz = data.siteZ() + 0.5D;
         double cy = circleY(data);
@@ -2182,7 +2242,7 @@ public final class BossArena {
             int x = data.siteX() + dx;
             int z = data.siteZ() + dz;
             BlockState decor = decorBlock(kind, seed, data.siteX(), data.siteZ(), x, z);
-            BlockState want = decor != null ? decor : pickBlock(kind, seed, x, y0, z);
+            BlockState want = decor != null ? decor : pickSpikeBlock(kind, seed, x, y0, z);
             for (int layer = 0; layer < FLOOR_DEPTH; layer++) {
                 BlockPos pos = new BlockPos(x, y0 - layer, z);
                 if (level.getBlockState(pos).getBlock() != want.getBlock()) {
@@ -2200,7 +2260,7 @@ public final class BossArena {
             int x = block.x();
             int y = y0 + block.y();
             int z = block.z();
-            BlockState want = pickSpikeBlock(kind, seed, x, y, z);
+            BlockState want = pickBlock(kind, seed, x, y, z);
             BlockPos pos = new BlockPos(x, y, z);
             if (level.getBlockState(pos).getBlock() != want.getBlock()) {
                 level.setBlock(pos, want, 2);

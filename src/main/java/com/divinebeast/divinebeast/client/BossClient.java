@@ -14,6 +14,8 @@ public final class BossClient {
         modBus.addListener(BossClient::onRegisterRenderers);
         // 罗盘 HUD / 光柱抖动 / 全屏大字
         CinematicClient.register();
+        // 法阵：客户端自绘发光线条（不依赖粒子，零网络包）
+        CircleRenderer.register();
     }
 
     private static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {

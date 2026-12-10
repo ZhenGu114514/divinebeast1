@@ -76,6 +76,10 @@ public final class Networking {
                 BigTitleMessage::encode,
                 BigTitleMessage::decode,
                 BigTitleMessage::handle);
+        CHANNEL.registerMessage(nextId++, CircleRenderMessage.class,
+                CircleRenderMessage::encode,
+                CircleRenderMessage::decode,
+                CircleRenderMessage::handle);
     }
 
     public static void sendToServer(Object message) {
