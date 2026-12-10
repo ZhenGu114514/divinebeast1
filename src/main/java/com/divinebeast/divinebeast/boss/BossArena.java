@@ -433,6 +433,40 @@ public final class BossArena {
         }
     }
 
+    /**
+     * 场地半径 {@link #RADIUS} 内的掉落物：每 10 秒清一次。
+     * <b>只保留模组物品</b>（boss 掉落的武器 / 方块也都是模组物品），其它掉落物一律清除。
+     */
+    private static void clearArenaDrops(ServerLevel level, BossArenaData data) {
+        double cx = data.siteX() + 0.5D;
+        double cz = data.siteZ() + 0.5D;
+        net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(
+                cx - RADIUS, level.getMinBuildHeight(), cz - RADIUS,
+                cx + RADIUS, level.getMaxBuildHeight(), cz + RADIUS);
+        int removed = 0;
+        for (net.minecraft.world.entity.item.ItemEntity item
+                : level.getEntitiesOfClass(
+                        net.minecraft.world.entity.item.ItemEntity.class, box)) {
+            net.minecraft.world.item.ItemStack stack = item.getItem();
+            if (!stack.isEmpty() && isModItem(stack)) {
+                continue;   // 模组物品 / boss 掉落：保留
+            }
+            item.discard();
+            removed++;
+        }
+        if (removed > 0) {
+            LOGGER.info("[divinebeast] {} 场地内清除了 {} 个非模组掉落物",
+                    level.dimension().location(), removed);
+        }
+    }
+
+    /** 判断物品是否属于本模组（divinebeast 命名空间）。 */
+    private static boolean isModItem(net.minecraft.world.item.ItemStack stack) {
+        net.minecraft.resources.ResourceLocation id =
+                net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(stack.getItem());
+        return id != null && com.divinebeast.divinebeast.DivineBeastMod.MOD_ID.equals(id.getNamespace());
+    }
+
     /** 该维度对应哪个 boss；不是这三个维度则返回 null。 */
     public static DivineBoss.Kind kindFor(ResourceKey<Level> dimension) {
         if (Level.OVERWORLD.equals(dimension)) {
@@ -462,6 +496,10 @@ public final class BossArena {
         // 高空俯视的玩家：持续清空坠落距离，落地前不掉伤害
         tickNoFallProtection(level);
         BossArenaData data = BossArenaData.of(level);
+        // 场地内掉落物：每 10 秒清一次，只保留模组物品（含 boss 掉落）
+        if (level.getGameTime() % 200L == 0L) {
+            clearArenaDrops(level, data);
+        }
         // 每个 boss 只能存在一个（刷怪蛋召唤的除外）：多出来的立刻清除
         if (level.getGameTime() % 20L == 0L) {
             cullDuplicateBosses(level);
