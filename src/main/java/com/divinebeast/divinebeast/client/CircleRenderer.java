@@ -45,7 +45,7 @@ public final class CircleRenderer {
     private static volatile double centerX;
     private static volatile double centerY;
     private static volatile double centerZ;
-    private static float fade = 1.0F;
+    private static float fade = 0.0F;   // 初始为 0：法阵没激活时什么都不画
 
     private CircleRenderer() {
     }
@@ -73,6 +73,16 @@ public final class CircleRenderer {
         if (!active && fade <= 0.01F) {
             return;
         }
+        try {
+            renderCircle(event);
+        } catch (Throwable t) {
+            // 客户端渲染绝不能把游戏搞崩：出异常就关掉法阵
+            active = false;
+            fade = 0.0F;
+        }
+    }
+
+    private static void renderCircle(RenderLevelStageEvent event) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null) {
             return;
@@ -146,7 +156,22 @@ public final class CircleRenderer {
                              double x0, double y0, double z0,
                              double x1, double y1, double z1,
                              float r, float g, float b, float alpha) {
-        buffer.vertex(matrix, (float) x0, (float) y0, (float) z0).color(r, g, b, alpha).endVertex();
-        buffer.vertex(matrix, (float) x1, (float) y1, (float) z1).color(r, g, b, alpha).endVertex();
+        // RenderType.lines() 的顶点格式是 POSITION_COLOR_NORMAL，缺 normal 会抛
+        // "Not filled all elements of the vertex" 并导致客户端崩溃！
+        double dx = x1 - x0;
+        double dz = z1 - z0;
+        double len = Math.sqrt(dx * dx + dz * dz);
+        float nx = 0.0F;
+        float ny = 1.0F;
+        float nz = 0.0F;
+        if (len > 1.0E-6D) {
+            nx = (float) (-dz / len);
+            ny = 0.0F;
+            nz = (float) (dx / len);
+        }
+        buffer.vertex(matrix, (float) x0, (float) y0, (float) z0)
+                .color(r, g, b, alpha).normal(nx, ny, nz).endVertex();
+        buffer.vertex(matrix, (float) x1, (float) y1, (float) z1)
+                .color(r, g, b, alpha).normal(nx, ny, nz).endVertex();
     }
 }
