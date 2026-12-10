@@ -1867,30 +1867,49 @@ public final class BossArena {
     private record Ring(double radius, int sides, double speed, double phase, ParticleOptions particle) {
     }
 
-    /** 「我」的法阵：圆 + 六边形 + 四边形 + 八边形 + 十二边形（全部停止旋转） */
+    /** 「我」的法阵：多重圆 + 十二/六/四/八/十/十六边 + 径向辐条 + 三角（全部停止旋转） */
     private static final List<Ring> RINGS_SELF = List.of(
             new Ring(1.00D, 0, 0.0D, 0.0D, ParticleTypes.END_ROD),
-            new Ring(0.90D, 6, 0.0D, 0.0D, ParticleTypes.ENCHANT),
-            new Ring(0.72D, 4, 0.0D, Math.PI / 4.0D, ParticleTypes.END_ROD),
-            new Ring(0.52D, 8, 0.0D, 0.0D, ParticleTypes.ENCHANT),
-            new Ring(0.26D, 12, 0.0D, 0.0D, ParticleTypes.END_ROD)
+            new Ring(0.97D, 0, 0.0D, 0.4D, ParticleTypes.ENCHANT),
+            new Ring(0.90D, 12, 0.0D, 0.0D, ParticleTypes.END_ROD),
+            new Ring(0.82D, 6, 0.0D, 0.0D, ParticleTypes.ENCHANT),
+            new Ring(0.74D, 4, 0.0D, Math.PI / 4.0D, ParticleTypes.END_ROD),
+            new Ring(0.66D, -16, 0.0D, 0.0D, ParticleTypes.ELECTRIC_SPARK),
+            new Ring(0.58D, 8, 0.0D, 0.0D, ParticleTypes.ENCHANT),
+            new Ring(0.50D, 3, 0.0D, 0.0D, ParticleTypes.END_ROD),
+            new Ring(0.42D, 10, 0.0D, 0.0D, ParticleTypes.ENCHANT),
+            new Ring(0.34D, 0, 0.0D, 0.0D, ParticleTypes.END_ROD),
+            new Ring(0.26D, 16, 0.0D, 0.0D, ParticleTypes.ENCHANT),
+            new Ring(0.18D, 6, 0.0D, 0.0D, ParticleTypes.END_ROD)
     );
-    /** 「兽」的法阵：圆 + 正反两个三角 + 六边形（全部停止旋转） */
+    /** 「兽」的法阵：烈焰 + 灵魂火 + 三重三角 + 六/五/八/九边 + 辐条（全部停止旋转） */
     private static final List<Ring> RINGS_BEAST = List.of(
-            new Ring(1.00D, 0, 0.0D, 0.0D, ParticleTypes.END_ROD),
-            new Ring(0.85D, 3, 0.0D, 0.0D, ParticleTypes.ENCHANT),
-            new Ring(0.85D, 3, 0.0D, Math.PI, ParticleTypes.ENCHANT),
-            new Ring(0.60D, 6, 0.0D, 0.0D, ParticleTypes.END_ROD),
-            new Ring(0.30D, 0, 0.0D, 0.0D, ParticleTypes.END_ROD)
+            new Ring(1.00D, 0, 0.0D, 0.0D, ParticleTypes.SOUL_FIRE_FLAME),
+            new Ring(0.95D, 0, 0.0D, 0.5D, ParticleTypes.FLAME),
+            new Ring(0.88D, 3, 0.0D, 0.0D, ParticleTypes.SOUL_FIRE_FLAME),
+            new Ring(0.88D, 3, 0.0D, Math.PI, ParticleTypes.FLAME),
+            new Ring(0.78D, -12, 0.0D, 0.0D, ParticleTypes.ELECTRIC_SPARK),
+            new Ring(0.68D, 6, 0.0D, 0.0D, ParticleTypes.SOUL_FIRE_FLAME),
+            new Ring(0.58D, 5, 0.0D, 0.0D, ParticleTypes.FLAME),
+            new Ring(0.48D, 8, 0.0D, 0.0D, ParticleTypes.SOUL_FIRE_FLAME),
+            new Ring(0.38D, 0, 0.0D, 0.0D, ParticleTypes.FLAME),
+            new Ring(0.28D, 9, 0.0D, 0.0D, ParticleTypes.SOUL_FIRE_FLAME),
+            new Ring(0.18D, 0, 0.0D, 0.0D, ParticleTypes.ELECTRIC_SPARK)
     );
-    /** 「祂」的法阵：圆 + 十二边形 + 八边形 + 五边形 + 九边形（全部停止旋转） */
+    /** 「祂」的法阵：末地白光 + 紫 enchant + 十六/十二/八/十/九/六/四边 + 辐条（全部停止旋转） */
     private static final List<Ring> RINGS_HE = List.of(
             new Ring(1.00D, 0, 0.0D, 0.0D, ParticleTypes.END_ROD),
-            new Ring(0.93D, 12, 0.0D, 0.0D, ParticleTypes.ENCHANT),
-            new Ring(0.75D, 8, 0.0D, 0.0D, ParticleTypes.END_ROD),
-            new Ring(0.55D, 5, 0.0D, 0.0D, ParticleTypes.ENCHANT),
-            new Ring(0.35D, 9, 0.0D, 0.0D, ParticleTypes.END_ROD),
-            new Ring(0.20D, 0, 0.0D, 0.0D, ParticleTypes.ENCHANT)
+            new Ring(0.96D, 16, 0.0D, 0.0D, ParticleTypes.ENCHANT),
+            new Ring(0.90D, 0, 0.0D, 0.3D, ParticleTypes.END_ROD),
+            new Ring(0.84D, 12, 0.0D, 0.0D, ParticleTypes.ENCHANT),
+            new Ring(0.76D, 8, 0.0D, 0.0D, ParticleTypes.END_ROD),
+            new Ring(0.68D, -20, 0.0D, 0.0D, ParticleTypes.ELECTRIC_SPARK),
+            new Ring(0.60D, 5, 0.0D, 0.0D, ParticleTypes.ENCHANT),
+            new Ring(0.52D, 10, 0.0D, 0.0D, ParticleTypes.END_ROD),
+            new Ring(0.44D, 6, 0.0D, 0.0D, ParticleTypes.ENCHANT),
+            new Ring(0.36D, 9, 0.0D, 0.0D, ParticleTypes.END_ROD),
+            new Ring(0.28D, 0, 0.0D, 0.0D, ParticleTypes.ENCHANT),
+            new Ring(0.18D, 4, 0.0D, Math.PI / 4.0D, ParticleTypes.END_ROD)
     );
 
     /** 三个 boss 的法阵形状各不相同。 */
@@ -1902,14 +1921,20 @@ public final class BossArena {
         };
     }
 
-    /** 同一条线上相邻粒子的间距（必须小于粒子的可见半径，才能连成一条实线） */
-    private static final double PARTICLE_LINE_STEP = 1.0D;
+    /** 同一条线上相邻粒子的目标间距：要求极密（远小于粒子半径） */
+    private static final double PARTICLE_LINE_STEP = 0.01D;
+    /** 单个形状每 tick 最多画多少个点（0.01 间距点数会爆炸，必须封顶才不卡服） */
+    private static final int MAX_LINE_POINTS = 192;
+
+    /** 按目标间距算点数：优先满足密间距，超过每 tick 上限就封顶。 */
+    private static int linePointCount(double length) {
+        long ideal = Math.round(length / PARTICLE_LINE_STEP);
+        return (int) Math.min(MAX_LINE_POINTS, Math.max(8L, ideal));
+    }
 
     /**
-     * 法阵：按 boss 种类画不同形状，且<b>停止旋转</b>。
-     *
-     * <p><b>连续成线</b>：每 tick 只描 1/4 的环，但每环都按
-     * {@link #PARTICLE_LINE_STEP} 格一个粒子铺满，粒子存活期间相互重叠 → 看起来是连续实线。
+     * 法阵：按 boss 种类画不同形状（圆 / 多边形 / 径向辐条），且<b>停止旋转</b>。
+     * 每 tick 只描 1/3 的环，每环按极密间距铺粒子，叠加后看起来是连续发光的复杂法阵。
      */
     private static void emitCircle(ServerLevel level, DivineBoss.Kind kind, BossArenaData data,
                                    int tick) {
@@ -1918,20 +1943,20 @@ public final class BossArena {
         double cy = circleY(data);
         List<Ring> rings = ringsFor(kind);
         for (int index = 0; index < rings.size(); index++) {
-            if (index % 4 != tick % 4) {
+            if (index % 3 != tick % 3) {
                 continue;   // 本 tick 只描这一组环
             }
             Ring ring = rings.get(index);
             double radius = RADIUS * ring.radius();
             double rotation = ring.phase();   // 不旋转
-            if (ring.sides() <= 2) {
-                int points = Math.max(64,
-                        (int) Math.round(Math.PI * 2.0D * radius / PARTICLE_LINE_STEP));
-                emitCirclePoints(level, cx, cy, cz, radius, points, rotation, ring.particle());
+            if (ring.sides() < 0) {
+                emitSpokePoints(level, cx, cy, cz, radius, -ring.sides(), rotation, ring.particle());
+            } else if (ring.sides() <= 2) {
+                emitCirclePoints(level, cx, cy, cz, radius,
+                        linePointCount(Math.PI * 2.0D * radius), rotation, ring.particle());
             } else {
                 double perimeter = 2.0D * ring.sides() * radius * Math.sin(Math.PI / ring.sides());
-                int edgePoints = Math.max(10,
-                        (int) Math.round(perimeter / PARTICLE_LINE_STEP / ring.sides()));
+                int edgePoints = Math.max(4, linePointCount(perimeter) / ring.sides());
                 emitPolygonPoints(level, cx, cy, cz, radius, ring.sides(), edgePoints,
                         rotation, ring.particle());
             }
@@ -1966,6 +1991,24 @@ public final class BossArena {
         }
     }
 
+    /** 径向辐条：从内圈（18% 半径）向外的直线，让法阵更复杂繁华。 */
+    private static void emitSpokePoints(ServerLevel level, double cx, double cy, double cz,
+                                        double radius, int count, double rotation,
+                                        ParticleOptions particle) {
+        for (int i = 0; i < count; i++) {
+            double angle = rotation + i * Math.PI * 2.0D / count;
+            double x0 = cx + Math.cos(angle) * radius * 0.18D;
+            double z0 = cz + Math.sin(angle) * radius * 0.18D;
+            double x1 = cx + Math.cos(angle) * radius;
+            double z1 = cz + Math.sin(angle) * radius;
+            int points = linePointCount(Math.hypot(x1 - x0, z1 - z0));
+            for (int p = 0; p <= points; p++) {
+                double t = p / (double) points;
+                emitAt(level, particle, x0 + (x1 - x0) * t, cy, z0 + (z1 - z0) * t);
+            }
+        }
+    }
+
     /**
      * 法阵消散：粒子一边继续画线，一边<b>向 boss 旋转汇聚</b>（不再收向圆心）。
      * 用 {@code progress} 把每个粒子从"环上的位置"插值到 boss 身上，并叠加一个旋转角。
@@ -1985,9 +2028,27 @@ public final class BossArena {
             Ring ring = rings.get(index);
             double radius = RADIUS * ring.radius();
             double rotation = ring.phase() + progress * Math.PI * 2.0D;   // 边转边收
-            if (ring.sides() <= 2) {
-                int points = Math.max(32,
-                        (int) Math.round(Math.PI * 2.0D * radius / PARTICLE_LINE_STEP));
+            if (ring.sides() < 0) {
+                int count = -ring.sides();
+                for (int i = 0; i < count; i++) {
+                    double angle = rotation + i * Math.PI * 2.0D / count;
+                    double x0 = cx + Math.cos(angle) * radius * 0.18D;
+                    double z0 = cz + Math.sin(angle) * radius * 0.18D;
+                    double x1 = cx + Math.cos(angle) * radius;
+                    double z1 = cz + Math.sin(angle) * radius;
+                    int points = linePointCount(Math.hypot(x1 - x0, z1 - z0));
+                    for (int p = 0; p <= points; p++) {
+                        double t = p / (double) points;
+                        double x = x0 + (x1 - x0) * t;
+                        double z = z0 + (z1 - z0) * t;
+                        emitAt(level, ring.particle(),
+                                x + (bx - x) * progress,
+                                cy + (by - cy) * progress,
+                                z + (bz - z) * progress);
+                    }
+                }
+            } else if (ring.sides() <= 2) {
+                int points = linePointCount(Math.PI * 2.0D * radius);
                 for (int i = 0; i < points; i++) {
                     double angle = rotation + (i / (double) points) * Math.PI * 2.0D;
                     double x = cx + Math.cos(angle) * radius;
@@ -1999,8 +2060,7 @@ public final class BossArena {
                 }
             } else {
                 double perimeter = 2.0D * ring.sides() * radius * Math.sin(Math.PI / ring.sides());
-                int edgePoints = Math.max(6,
-                        (int) Math.round(perimeter / PARTICLE_LINE_STEP / ring.sides()));
+                int edgePoints = Math.max(4, linePointCount(perimeter) / ring.sides());
                 for (int side = 0; side < ring.sides(); side++) {
                     double a0 = rotation + side * Math.PI * 2.0D / ring.sides();
                     double a1 = rotation + (side + 1) * Math.PI * 2.0D / ring.sides();
