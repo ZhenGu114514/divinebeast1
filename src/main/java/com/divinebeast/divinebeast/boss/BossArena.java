@@ -877,7 +877,9 @@ public final class BossArena {
                 NO_FALL_TICKS.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<java.util.UUID, Integer> entry = iterator.next();
-            ServerPlayer player = level.getPlayerByUUID(entry.getKey());
+            // 注意：Level#getPlayerByUUID 返回的是 Player，必须走 PlayerList 才能拿到 ServerPlayer
+            ServerPlayer player = level.getServer() == null ? null
+                    : level.getServer().getPlayerList().getPlayer(entry.getKey());
             if (player == null || player.onGround() || entry.getValue() <= 0) {
                 iterator.remove();
                 continue;
