@@ -1447,6 +1447,7 @@ public final class BossArena {
     /**
      * 圆环上某个方块的最终位置：细环就是一格，圆柱环则在半径 3 的管状截面内分布。
      */
+    /** 圆环上一个方块的最终位置：所有环都在同一水平面上，只靠半径区分；高度夹在高度限制内。 */
     private static double[] orbitPosition(Summon summon, BossArenaData data, int ring, int cellIndex) {
         double radius = summon.ringRadii.get(ring);
         int slots = orbitSlotsFor(radius);
@@ -1454,11 +1455,28 @@ public final class BossArena {
         int slot = cellIndex / perSlot;
         int[] tube = stageCells(summon.ringStage.get(ring))[cellIndex % perSlot];
         double theta = (slot + 0.5D) / slots * Math.PI * 2.0D;
-        double tiltRatio = Math.max(0.0D, Math.min(1.0D,
-                (radius - ORBIT_MIN_RADIUS) / (ORBIT_MAX_RADIUS - ORBIT_MIN_RADIUS)));
-        // 离场地越远（半径越大）：角度越平（趋于水平）、高度越高
-        double tilt = Math.toRadians(ORBIT_MAX_TILT * (1.0D - tiltRatio));
-        double yaw = Math.toRadians(Math.floorMod(arenaSeed(data) + ring * 77L, 360L));
+        long radiusKey = (long) Math.round(radius);
+        long seed = arenaSeed(data);
+        // 以"最内圈圆环的中轴平面"为基准：每个环的中轴高度在 ±10 格内浮动
+        // （全部用半径做散列，这样中途插入新环也不会改变已有环的位置）
+        int offsetHash = (int) Math.floorMod(seed ^ (radiusKey * 2654435761L) ^ 0x9E3779B97F4A7C15L, 21L);
+        double baseY = orbitCenterY(data) + (offsetHash - 10);
+        double arena = Double.isNaN(data.arenaY()) ? 64.0D : data.arenaY();
+        baseY = Math.max(arena + 8.0D, baseY);
+        // 每个圆环的倾斜角度都不同（同样按半径散列），并夹到"最高点不超过建筑高度限制"
+        double tiltRandom = Math.floorMod(seed * 31L ^ (radiusKey * 40503L) ^ 0x632BE59BD9B4E019L, 1000L)
+                / 1000.0D;
+        double tilt = Math.toRadians(ORBIT_MAX_TILT * tiltRandom);
+        double roomAbove = summon.ringTopY - baseY - RING_TUBE_RADIUS - 1.0D;
+        if (roomAbove <= 0.0D) {
+            tilt = 0.0D;   // 高度不够就放平，绝不越过高度限制
+        } else {
+            double sinLimit = Math.min(1.0D, roomAbove / Math.max(1.0D, radius));
+            if (Math.sin(tilt) > sinLimit) {
+                tilt = Math.asin(sinLimit);
+            }
+        }
+        double yaw = Math.toRadians(Math.floorMod(seed + radiusKey * 77L, 360L));
         double tubeRadius = radius + tube[0];
         // 先绕 X 轴倾斜，再绕 Y 轴转向
         double px = Math.cos(theta) * tubeRadius;
@@ -1466,18 +1484,41 @@ public final class BossArena {
         double pz = Math.sin(theta) * tubeRadius * Math.cos(tilt);
         double rx = px * Math.cos(yaw) + pz * Math.sin(yaw);
         double rz = -px * Math.sin(yaw) + pz * Math.cos(yaw);
-        // 竖直方向按半径由内向外逐层抬高：每环一个高度，相邻环不会上下重叠（限制在世界高度内）
-        double ratio = (radius - ORBIT_MIN_RADIUS)
-                / Math.max(1.0E-6D, ORBIT_MAX_RADIUS - ORBIT_MIN_RADIUS);
-        double centerY = orbitCenterY(data) + (ratio - 0.5D) * RING_VERTICAL_SPAN;
-        double arena = Double.isNaN(data.arenaY()) ? 64.0D : data.arenaY();
-        double minY = arena + 8.0D;
-        double maxY = summon.ringTopY;
-        centerY = Math.max(minY, Math.min(maxY, centerY));
         return new double[]{
                 data.siteX() + 0.5D + rx,
-                centerY + py + tube[1],
+                baseY + py + tube[1],
                 data.siteZ() + 0.5D + rz};
+    }
+
+    /** 尖刺用的混合材质（保持"多种方块拼爪子"）：三套场地各不相同 */
+    private static final Block[] SELF_SPIKE = {
+            Blocks.STONE_BRICKS, Blocks.CRACKED_STONE_BRICKS, Blocks.MOSSY_STONE_BRICKS,
+            Blocks.CHISELED_STONE_BRICKS, Blocks.POLISHED_DIORITE, Blocks.POLISHED_ANDESITE,
+            Blocks.DEEPSLATE_BRICKS, Blocks.CRACKED_DEEPSLATE_BRICKS, Blocks.DEEPSLATE_TILES,
+            Blocks.POLISHED_DEEPSLATE
+    };
+    private static final Block[] BEAST_SPIKE = {
+            Blocks.NETHER_BRICKS, Blocks.CRACKED_NETHER_BRICKS, Blocks.CHISELED_NETHER_BRICKS,
+            Blocks.RED_NETHER_BRICKS, Blocks.QUARTZ_BLOCK, Blocks.CHISELED_QUARTZ_BLOCK,
+            Blocks.QUARTZ_BRICKS, Blocks.QUARTZ_PILLAR, Blocks.SMOOTH_QUARTZ
+    };
+    private static final Block[] HE_SPIKE = {
+            Blocks.END_STONE, Blocks.END_STONE_BRICKS, Blocks.PURPUR_BLOCK, Blocks.PURPUR_PILLAR
+    };
+
+    private static Block[] spikePaletteFor(DivineBoss.Kind kind) {
+        return switch (kind) {
+            case SELF -> SELF_SPIKE;
+            case BEAST -> BEAST_SPIKE;
+            case HE -> HE_SPIKE;
+        };
+    }
+
+    /** 尖刺方块：从混合材质里按坐标哈希随机取，保证一根爪子上有多种材质。 */
+    private static BlockState pickSpikeBlock(DivineBoss.Kind kind, long seed, int x, int y, int z) {
+        Block[] palette = spikePaletteFor(kind);
+        long hash = seed ^ (x * 73856093L) ^ (y * 83492791L) ^ (z * 19349663L);
+        return palette[(int) Math.floorMod(hash, (long) palette.length)].defaultBlockState();
     }
 
     /** 末地：水晶打碎前预先建造 5 个半径 3 圆柱环的任务。 */
@@ -1736,7 +1777,7 @@ public final class BossArena {
                 int x = block.x();
                 int y = job.y0 + block.y();
                 int z = block.z();
-                level.setBlock(new BlockPos(x, y, z), pickBlock(kind, job.seed, x, y, z), 2);
+                level.setBlock(new BlockPos(x, y, z), pickSpikeBlock(kind, job.seed, x, y, z), 2);
                 job.protectedKeys.add(new BlockPos(x, y, z).asLong());
                 budget--;
             }
@@ -2099,7 +2140,7 @@ public final class BossArena {
             int x = block.x();
             int y = y0 + block.y();
             int z = block.z();
-            BlockState want = pickBlock(kind, seed, x, y, z);
+            BlockState want = pickSpikeBlock(kind, seed, x, y, z);
             BlockPos pos = new BlockPos(x, y, z);
             if (level.getBlockState(pos).getBlock() != want.getBlock()) {
                 level.setBlock(pos, want, 2);
