@@ -444,9 +444,11 @@ public final class BossArena {
     private static void clearArenaDrops(ServerLevel level, BossArenaData data) {
         double cx = data.siteX() + 0.5D;
         double cz = data.siteZ() + 0.5D;
+        double baseY = Double.isNaN(data.arenaY()) ? 64.0D : data.arenaY();
+        // 只扫场地附近一小段高度，不再横跨整个世界高度
         net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(
-                cx - RADIUS, level.getMinBuildHeight(), cz - RADIUS,
-                cx + RADIUS, level.getMaxBuildHeight(), cz + RADIUS);
+                cx - RADIUS, baseY - 64.0D, cz - RADIUS,
+                cx + RADIUS, baseY + 128.0D, cz + RADIUS);
         int removed = 0;
         for (net.minecraft.world.entity.item.ItemEntity item
                 : level.getEntitiesOfClass(
@@ -497,15 +499,21 @@ public final class BossArena {
         if (kind == null) {
             return;
         }
+        // 总开关：配置里可完全关闭竞技场自动逻辑（卡顿排查用）
+        if (!com.divinebeast.divinebeast.DivineBeastConfig.ARENA_AUTOMATION.get()) {
+            return;
+        }
         // 高空俯视的玩家：持续清空坠落距离，落地前不掉伤害
         tickNoFallProtection(level);
         BossArenaData data = BossArenaData.of(level);
-        // 场地内掉落物：每 5 秒清一次（花卉/植物等失去支撑的掉落会被快速清掉）
-        if (level.getGameTime() % 100L == 0L) {
+        // 只有附近有玩家时才做维护扫描：远离场地时零开销
+        boolean near = anyPlayerNear(level, data);
+        // 场地内掉落物：每 5 秒清一次（仅附近有玩家）
+        if (near && level.getGameTime() % 100L == 0L) {
             clearArenaDrops(level, data);
         }
-        // 每个 boss 只能存在一个（刷怪蛋召唤的除外）：多出来的立刻清除
-        if (level.getGameTime() % 20L == 0L) {
+        // 每个 boss 只能存在一个（刷怪蛋召唤的除外）：仅附近有玩家时检查（避免全图扫描）
+        if (near && level.getGameTime() % 20L == 0L) {
             cullDuplicateBosses(level);
         }
         // 老存档兼容：以前"已召唤"的竞技场直接视为完成
@@ -531,7 +539,12 @@ public final class BossArena {
                     tickCrystal(level, data);
                 }
             }
-            case PHASE_RITUAL -> tickRitual(level, kind, data);
+            case PHASE_RITUAL -> {
+                // 仪式只在附近有玩家时推进：玩家远离时暂停（不扫描、不清场）
+                if (near) {
+                    tickRitual(level, kind, data);
+                }
+            }
             default -> chooseSite(level, data);
         }
     }
@@ -541,11 +554,21 @@ public final class BossArena {
      * 保留"最早生成的那一只"（entity id 最小），其余 {@code discard()} 掉（不走掉落/觉醒结算）。
      */
     private static void cullDuplicateBosses(ServerLevel level) {
-        net.minecraft.world.phys.AABB all = new net.minecraft.world.phys.AABB(
-                -3.0E7D, level.getMinBuildHeight(), -3.0E7D,
-                3.0E7D, level.getMaxBuildHeight(), 3.0E7D);
-        java.util.List<DivineBoss> bosses = new java.util.ArrayList<>(
-                level.getEntitiesOfClass(DivineBoss.class, all));
+        // 只扫描玩家附近（不再用 ±3000 万格的全图 AABB：那种查询会让主线程卡死）
+        java.util.List<DivineBoss> bosses = new java.util.ArrayList<>();
+        for (ServerPlayer player : level.players()) {
+            bosses.addAll(level.getEntitiesOfClass(DivineBoss.class,
+                    player.getBoundingBox().inflate(96.0D)));
+        }
+        if (bosses.size() <= 1) {
+            return;
+        }
+        // 去重（同一实体可能被多个玩家的范围重复收集）
+        java.util.LinkedHashMap<Integer, DivineBoss> unique = new java.util.LinkedHashMap<>();
+        for (DivineBoss boss : bosses) {
+            unique.putIfAbsent(boss.getId(), boss);
+        }
+        bosses = new java.util.ArrayList<>(unique.values());
         bosses.removeIf(boss -> boss.isClone() || boss.isSpawnedByEgg() || boss.isRemoved());
         if (bosses.size() <= 1) {
             return;

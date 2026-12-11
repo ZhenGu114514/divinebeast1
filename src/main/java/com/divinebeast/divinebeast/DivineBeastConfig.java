@@ -60,6 +60,13 @@ public final class DivineBeastConfig {
                     "True One: 97 Myriad - x10 loot on kills and x10 block-break XP (default: false)")
             .define("htrue_magnet_loot", false);
 
+    /** 竞技场自动逻辑总开关：关闭后靠近场地不再自动投放水晶/建造/清理（默认开启） */
+    public static final ForgeConfigSpec.BooleanValue ARENA_AUTOMATION = BUILDER
+            .comment("竞技场自动逻辑（投放水晶/圆环/仪式/场地清理/掉落物清理）总开关 (default: true)",
+                    "Arena automation master switch (crystal / rings / ritual / cleanup) (default: true)",
+                    "如果靠近竞技场区域卡顿，可设为 false 完全停止竞技场扫描与建造")
+            .define("arena_automation", true);
+
     public static final ForgeConfigSpec SPEC = BUILDER.build();
 
     private DivineBeastConfig() {
