@@ -1,1 +1,13 @@
-{"type":"minecraft:crafting_shapeless","group":"divinebeast","ingredients":[{"item":"minecraft:lava_bucket"},{"item":"minecraft:dragon_breath"},{"item":"minecraft:ghast_tear"},{"item":"minecraft:ghast_tear"},{"item":"minecraft:ghast_tear"}],"result":{"item":"divinebeast:chaos"}}
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "divinebeast",
+  "ingredients": [
+    { "item": "minecraft:lava_bucket" },
+    { "item": "minecraft:dragon_breath" },
+    { "item": "minecraft:ghast_tear" },
+    { "item": "minecraft:ghast_tear" },
+    { "item": "divinebeast:void_dust" },
+    { "item": "divinebeast:real_particle" }
+  ],
+  "result": { "item": "divinebeast:chaos" }
+}

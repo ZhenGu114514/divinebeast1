@@ -77,11 +77,11 @@ public class DivineBoss extends PathfinderMob {
     /** 三个 boss 各自的台面方块、交易货币与战斗数值。 */
     public enum Kind {
         /** 『我』：主世界 · 泥土台面 · 铁质材料（我锭/我剑/我盔甲）· 收绿宝石 */
-        SELF(Blocks.DIRT, Items.EMERALD, 500.0D, 20.0D, 10.0D, BossEvent.BossBarColor.GREEN),
+        SELF(Blocks.DIRT, Items.EMERALD, 1500.0D, 35.0D, 15.0D, BossEvent.BossBarColor.GREEN),
         /** 『兽』：地狱 · 下界岩台面 · 金质材料 · 收熟猪排 */
-        BEAST(Blocks.NETHERRACK, Items.COOKED_PORKCHOP, 800.0D, 30.0D, 15.0D, BossEvent.BossBarColor.RED),
+        BEAST(Blocks.NETHERRACK, Items.COOKED_PORKCHOP, 2200.0D, 45.0D, 20.0D, BossEvent.BossBarColor.RED),
         /** 『祂』：末地 · 末地石台面 · 下界合金材料 · 收泥土 */
-        HE(Blocks.END_STONE, Items.DIRT, 1200.0D, 40.0D, 20.0D, BossEvent.BossBarColor.WHITE);
+        HE(Blocks.END_STONE, Items.DIRT, 3500.0D, 60.0D, 25.0D, BossEvent.BossBarColor.WHITE);
 
         private final Block floor;
         private final Item currency;
@@ -141,6 +141,8 @@ public class DivineBoss extends PathfinderMob {
     public static final int TRADE_COST = 16;
     /** 被击败后多久在原位重新凝聚（tick）：10 秒 */
     public static final int RESPAWN_DELAY_TICKS = 200;
+    /** 情绪缩放的攻击力修饰符 UUID */
+    private static final UUID EMOTION_ATK_MOD = UUID.fromString("b1e7c3a0-5a11-4d6f-9a51-7c1f7d3b2a11");
     /** 每 2 秒在敌人 10 格范围内随机瞬移一次 */
     public static final int BLINK_INTERVAL_TICKS = 40;
     public static final double BLINK_RANGE = 10.0D;
@@ -409,6 +411,23 @@ public class DivineBoss extends PathfinderMob {
             this.announce("divinebeast.msg.boss.he_expired");
         }
         this.tickMoves();
+        // 第 2 批：附近玩家情绪越高，boss 攻击力越强
+        if (!this.clone && this.tickCount % 20 == 0) {
+            this.updateEmotionScaling();
+        }
+        // 第 10 批：玩家越强（装备饰品的数值），boss 攻击/护甲越高
+        BossScaling.scale(this);
+    }
+
+    /** 情绪缩放：附近玩家平均情绪越高，攻击力最多 +60%。 */
+    private void updateEmotionScaling() {
+        Player nearest = this.level().getNearestPlayer(this, 64.0D);
+        double emotion = nearest == null ? 0.0D
+                : com.divinebeast.divinebeast.skill.SkillSystem.emotionOf(nearest);
+        double bonus = Math.min(0.6D,
+                emotion / com.divinebeast.divinebeast.skill.SkillSystem.MAX_EMOTION * 0.6D);
+        this.setAttributeMultiplier(Attributes.ATTACK_DAMAGE, EMOTION_ATK_MOD,
+                "divinebeast_emotion_atk", bonus);
     }
 
     private void updateBossBar() {

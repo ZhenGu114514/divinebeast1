@@ -1,0 +1,24 @@
+package com.divinebeast.divinebeast.client;
+
+import com.divinebeast.divinebeast.boss.PillarGod;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelLayers;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.resources.ResourceLocation;
+
+/** 三柱神的渲染器：沿用本模组 boss 的 Steve 模型 + 默认皮肤。 */
+public class PillarGodRenderer extends LivingEntityRenderer<PillarGod, PlayerModel<PillarGod>> {
+
+    private static final ResourceLocation TEXTURE =
+            new ResourceLocation("textures/entity/player/wide/steve.png");
+
+    public PillarGodRenderer(EntityRendererProvider.Context context) {
+        super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.7F);
+    }
+
+    @Override
+    public ResourceLocation getTextureLocation(PillarGod entity) {
+        return TEXTURE;
+    }
+}

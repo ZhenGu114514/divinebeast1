@@ -1,0 +1,24 @@
+{
+  "type": "divinebeast:paradise",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "divinebeast:paradise",
+      "layers": [
+        {
+          "block": "minecraft:bedrock",
+          "height": 1
+        },
+        {
+          "block": "minecraft:dirt",
+          "height": 3
+        },
+        {
+          "block": "minecraft:grass_block",
+          "height": 1
+        }
+      ],
+      "structure_overrides": []
+    }
+  }
+}

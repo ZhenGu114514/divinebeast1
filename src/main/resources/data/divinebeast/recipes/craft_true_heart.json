@@ -1,1 +1,10 @@
-{"type":"minecraft:crafting_shapeless","group":"divinebeast","ingredients":[{"item":"divinebeast:grief"},{"item":"divinebeast:pain"}],"result":{"item":"divinebeast:true_heart"}}
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "divinebeast",
+  "ingredients": [
+    { "item": "divinebeast:grief" },
+    { "item": "divinebeast:pain" },
+    { "item": "divinebeast:transcendence_proof" }
+  ],
+  "result": { "item": "divinebeast:true_heart" }
+}

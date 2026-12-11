@@ -44,6 +44,40 @@ public final class ModEntities {
                     .clientTrackingRange(10)
                     .build("divinebeast:he_boss"));
 
+    /** 第 3 批：三柱神（智慧 / 生命 / 混沌 三阶段 BOSS） */
+    public static final RegistryObject<EntityType<PillarGod>> PILLAR_GOD = ENTITY_TYPES.register("pillar_god",
+            () -> EntityType.Builder.of(PillarGod::new, MobCategory.MISC)
+                    .sized(0.7F, 2.1F)
+                    .clientTrackingRange(10)
+                    .build("divinebeast:pillar_god"));
+
+    /** 第 5 批：镜像主角（时间机器第 10 次跳跃后出现） */
+    public static final RegistryObject<EntityType<MirrorBoss>> MIRROR_BOSS = ENTITY_TYPES.register("mirror_boss",
+            () -> EntityType.Builder.of(MirrorBoss::new, MobCategory.MISC)
+                    .sized(0.6F, 1.8F)
+                    .clientTrackingRange(10)
+                    .build("divinebeast:mirror_boss"));
+
+    /** 第 7 批：原初黑洞意识 / 超脱者 / 至高神 */
+    public static final RegistryObject<EntityType<BlackHoleBoss>> BLACK_HOLE_BOSS =
+            ENTITY_TYPES.register("black_hole_boss",
+                    () -> EntityType.Builder.of(BlackHoleBoss::new, MobCategory.MISC)
+                            .sized(0.8F, 2.2F)
+                            .clientTrackingRange(10)
+                            .build("divinebeast:black_hole_boss"));
+    public static final RegistryObject<EntityType<TranscenderBoss>> TRANSCENDER_BOSS =
+            ENTITY_TYPES.register("transcender_boss",
+                    () -> EntityType.Builder.of(TranscenderBoss::new, MobCategory.MISC)
+                            .sized(0.6F, 1.8F)
+                            .clientTrackingRange(10)
+                            .build("divinebeast:transcender_boss"));
+    public static final RegistryObject<EntityType<SupremeBoss>> SUPREME_BOSS =
+            ENTITY_TYPES.register("supreme_boss",
+                    () -> EntityType.Builder.of(SupremeBoss::new, MobCategory.MISC)
+                            .sized(0.7F, 2.0F)
+                            .clientTrackingRange(10)
+                            .build("divinebeast:supreme_boss"));
+
     private ModEntities() {
     }
 
@@ -56,5 +90,10 @@ public final class ModEntities {
         event.put(SELF_BOSS.get(), DivineBoss.createAttributes(DivineBoss.Kind.SELF).build());
         event.put(BEAST_BOSS.get(), DivineBoss.createAttributes(DivineBoss.Kind.BEAST).build());
         event.put(HE_BOSS.get(), DivineBoss.createAttributes(DivineBoss.Kind.HE).build());
+        event.put(PILLAR_GOD.get(), PillarGod.createAttributes().build());
+        event.put(MIRROR_BOSS.get(), MirrorBoss.createAttributes().build());
+        event.put(BLACK_HOLE_BOSS.get(), BlackHoleBoss.createAttributes().build());
+        event.put(TRANSCENDER_BOSS.get(), TranscenderBoss.createAttributes().build());
+        event.put(SUPREME_BOSS.get(), SupremeBoss.createAttributes().build());
     }
 }

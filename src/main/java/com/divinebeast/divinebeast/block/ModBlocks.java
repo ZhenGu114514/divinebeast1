@@ -48,6 +48,28 @@ public final class ModBlocks {
     private ModBlocks() {
     }
 
+    // ------------------------------------------------------------------
+    // 第 5 批：时间机器（1 时间核心 + 上下左右 4 时间跳板）
+    // ------------------------------------------------------------------
+    public static final RegistryObject<Block> TIME_CORE =
+            BLOCKS.register("time_core", () -> new TimeCoreBlock(
+                    BlockBehaviour.Properties.copy(Blocks.OBSIDIAN)
+                            .strength(5.0F, 1200.0F)
+                            .requiresCorrectToolForDrops()));
+    public static final RegistryObject<Block> TIME_PLATFORM =
+            BLOCKS.register("time_platform", () -> new Block(
+                    BlockBehaviour.Properties.copy(Blocks.OBSIDIAN)
+                            .strength(5.0F, 1200.0F)
+                            .requiresCorrectToolForDrops()));
+
+    /** 第 6 批：纪元祭坛（手持纪元残页右键推进纪元） */
+    public static final RegistryObject<Block> ERA_ALTAR =
+            BLOCKS.register("era_altar", () -> new EraAltarBlock(
+                    BlockBehaviour.Properties.copy(Blocks.OBSIDIAN)
+                            .strength(5.0F, 1200.0F)
+                            .requiresCorrectToolForDrops()
+                            .lightLevel(state -> 10)));
+
     private static RegistryObject<Block> stairs(String id, RegistryObject<Block> base) {
         return BLOCKS.register(id, () -> new StairBlock(base.get().defaultBlockState(),
                 BlockBehaviour.Properties.copy(base.get())));

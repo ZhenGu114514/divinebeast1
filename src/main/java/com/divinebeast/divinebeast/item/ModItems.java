@@ -298,6 +298,108 @@ public final class ModItems {
             () -> new ArenaTeleporterItem(com.divinebeast.divinebeast.boss.DivineBoss.Kind.HE));
 
     // ------------------------------------------------------------------
+    // 第 1 批：粒子体系（虚粒 / 实粒）材料
+    // ------------------------------------------------------------------
+    // 粒子材料：右键食用可换取技能点（同时仍可作合成材料）
+    public static final RegistryObject<Item> VOID_PARTICLE =
+            ITEMS.register("void_particle", () -> new SkillPointItem(1));
+    public static final RegistryObject<Item> VOID_DUST =
+            ITEMS.register("void_dust", () -> new SkillPointItem(2));
+    public static final RegistryObject<Item> REAL_PARTICLE =
+            ITEMS.register("real_particle", () -> new SkillPointItem(1));
+    public static final RegistryObject<Item> SPINNING_REAL_PARTICLE =
+            ITEMS.register("spinning_real_particle", () -> new SkillPointItem(3));
+    public static final RegistryObject<Item> DUAL_PARTICLE_CORE =
+            ITEMS.register("dual_particle_core", () -> new SkillPointItem(5));
+    public static final RegistryObject<Item> MYTH_TEAR =
+            ITEMS.register("myth_tear", () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> CHITIN =
+            ITEMS.register("chitin", () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> SPIRIT_CRYSTAL =
+            ITEMS.register("spirit_crystal", () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> SINGULARITY_CORE =
+            ITEMS.register("singularity_core", () -> new Item(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> TRANSCENDENCE_PROOF =
+            ITEMS.register("transcendence_proof", () -> new Item(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> ERA_PAGE =
+            ITEMS.register("era_page", () -> new Item(new Item.Properties()));
+
+    // ------------------------------------------------------------------
+    // 第 1 批：三瓶一次性药剂（右键饮用）
+    // ------------------------------------------------------------------
+    public static final RegistryObject<Item> EMOTION_SURGE_TONIC = ITEMS.register("emotion_surge_tonic",
+            () -> new TonicItem(ModEffects.EMOTION_SURGE, 20 * 60, 0));
+    public static final RegistryObject<Item> VOID_STILL_TONIC = ITEMS.register("void_still_tonic",
+            () -> new TonicItem(ModEffects.VOID_STILL, 20 * 90, 0));
+    public static final RegistryObject<Item> REAL_AFFINITY_TONIC = ITEMS.register("real_affinity_tonic",
+            () -> new TonicItem(ModEffects.REAL_AFFINITY, 20 * 90, 1));
+
+    // ------------------------------------------------------------------
+    // 第 1 批：5 个饰品（属性加成由 NewCurios 挂载，需 Curios 前置）
+    // ------------------------------------------------------------------
+    public static final RegistryObject<Item> EMOTION_RESONATOR = ITEMS.register("emotion_resonator",
+            () -> new Item(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> RECYCLE_SUPPRESSOR = ITEMS.register("recycle_suppressor",
+            () -> new Item(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> MYTH_RELIC = ITEMS.register("myth_relic",
+            () -> new Item(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> VOID_SEA_BOTTLE = ITEMS.register("void_sea_bottle",
+            () -> new Item(new Item.Properties().stacksTo(1)));
+    public static final RegistryObject<Item> SUPREME_LOVE = ITEMS.register("supreme_love",
+            () -> new Item(new Item.Properties().stacksTo(1)));
+
+    /** 第 3 批：三柱神祭品（三 boss 均进入交易形态后可召唤三柱神） */
+    public static final RegistryObject<Item> PILLAR_SUMMON = ITEMS.register("pillar_summon",
+            () -> new PillarSummonItem());
+
+    /** 第 4 批增强：虚界裂隙（右键自由进出虚界，非死亡方式进入无负面效果） */
+    public static final RegistryObject<Item> VOID_RIFT = ITEMS.register("void_rift",
+            () -> new VoidRiftItem());
+
+    // ------------------------------------------------------------------
+    // 第 5 批：时间机器方块物品 + 记忆胶片
+    // ------------------------------------------------------------------
+    public static final RegistryObject<Item> TIME_CORE_ITEM = ITEMS.register("time_core",
+            () -> new BlockItem(com.divinebeast.divinebeast.block.ModBlocks.TIME_CORE.get(),
+                    new Item.Properties()));
+    public static final RegistryObject<Item> TIME_PLATFORM_ITEM = ITEMS.register("time_platform",
+            () -> new BlockItem(com.divinebeast.divinebeast.block.ModBlocks.TIME_PLATFORM.get(),
+                    new Item.Properties()));
+    public static final RegistryObject<Item> MEMORY_FILM = ITEMS.register("memory_film",
+            () -> new MemoryFilmItem());
+
+    /** 第 6 批：纪元祭坛方块物品 */
+    public static final RegistryObject<Item> ERA_ALTAR_ITEM = ITEMS.register("era_altar",
+            () -> new BlockItem(com.divinebeast.divinebeast.block.ModBlocks.ERA_ALTAR.get(),
+                    new Item.Properties()));
+
+    // ------------------------------------------------------------------
+    // 第 6 批增强：阵营祭品（右键增加对应阵营声望）
+    // ------------------------------------------------------------------
+    public static final RegistryObject<Item> MYTH_OFFERING = ITEMS.register("myth_offering",
+            () -> new FactionOfferingItem(0, 5));
+    public static final RegistryObject<Item> MACHINE_OFFERING = ITEMS.register("machine_offering",
+            () -> new FactionOfferingItem(1, 5));
+    public static final RegistryObject<Item> ALIEN_OFFERING = ITEMS.register("alien_offering",
+            () -> new FactionOfferingItem(2, 5));
+
+    // ------------------------------------------------------------------
+    // 第 7 批：终局 BOSS 召唤物 + 图鉴
+    // ------------------------------------------------------------------
+    public static final RegistryObject<Item> BLACKHOLE_SUMMON = ITEMS.register("blackhole_summon",
+            () -> new BossSummonItem(0));
+    public static final RegistryObject<Item> TRANSCENDER_SUMMON = ITEMS.register("transcender_summon",
+            () -> new BossSummonItem(1));
+    public static final RegistryObject<Item> SUPREME_SUMMON = ITEMS.register("supreme_summon",
+            () -> new BossSummonItem(2));
+    public static final RegistryObject<Item> BESTIARY = ITEMS.register("bestiary",
+            () -> new BestiaryItem());
+
+    /** 第 7 批第 2 部分：乐土钥匙（右键进出乐土维度） */
+    public static final RegistryObject<Item> PARADISE_KEY = ITEMS.register("paradise_key",
+            () -> new ParadiseKeyItem());
+
+    // ------------------------------------------------------------------
     // 三个中立 boss 的刷怪蛋（野外那三只由 BossArena 自动在 1000 格外召唤；
     // 刷怪蛋只是为了方便你随时手动召唤来测试，不会触发清场铺地）
     // ------------------------------------------------------------------
@@ -345,6 +447,13 @@ public final class ModItems {
             HE_STAIRS_ITEM, HE_SLAB_ITEM, HE_WALL_ITEM,
             SELF_COMPASS, BEAST_COMPASS, HE_COMPASS,
             SELF_TELEPORTER, BEAST_TELEPORTER, HE_TELEPORTER,
+            VOID_PARTICLE, VOID_DUST, REAL_PARTICLE, SPINNING_REAL_PARTICLE, DUAL_PARTICLE_CORE,
+            MYTH_TEAR, CHITIN, SPIRIT_CRYSTAL, SINGULARITY_CORE, TRANSCENDENCE_PROOF, ERA_PAGE,
+            EMOTION_SURGE_TONIC, VOID_STILL_TONIC, REAL_AFFINITY_TONIC,
+            EMOTION_RESONATOR, RECYCLE_SUPPRESSOR, MYTH_RELIC, VOID_SEA_BOTTLE, SUPREME_LOVE,
+            PILLAR_SUMMON, VOID_RIFT, TIME_CORE_ITEM, TIME_PLATFORM_ITEM, MEMORY_FILM, ERA_ALTAR_ITEM,
+            MYTH_OFFERING, MACHINE_OFFERING, ALIEN_OFFERING,
+            BLACKHOLE_SUMMON, TRANSCENDER_SUMMON, SUPREME_SUMMON, BESTIARY, PARADISE_KEY,
             SELF_BOSS_SPAWN_EGG, BEAST_BOSS_SPAWN_EGG, HE_BOSS_SPAWN_EGG);
 
     public static final RegistryObject<CreativeModeTab> TAB =

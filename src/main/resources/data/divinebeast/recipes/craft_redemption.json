@@ -1,1 +1,11 @@
-{"type":"minecraft:crafting_shapeless","group":"divinebeast","ingredients":[{"item":"divinebeast:perception"},{"item":"divinebeast:consciousness"},{"item":"divinebeast:rebellion"}],"result":{"item":"divinebeast:redemption"}}
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "divinebeast",
+  "ingredients": [
+    { "item": "divinebeast:perception" },
+    { "item": "divinebeast:consciousness" },
+    { "item": "divinebeast:rebellion" },
+    { "item": "divinebeast:paradise_key" }
+  ],
+  "result": { "item": "divinebeast:redemption" }
+}

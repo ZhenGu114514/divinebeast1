@@ -1,1 +1,14 @@
-{"type":"minecraft:crafting_shapeless","group":"divinebeast","ingredients":[{"item":"minecraft:echo_shard"},{"item":"minecraft:echo_shard"},{"item":"minecraft:echo_shard"},{"item":"minecraft:echo_shard"},{"item":"minecraft:iron_ingot"},{"item":"minecraft:iron_ingot"},{"item":"minecraft:iron_ingot"},{"item":"minecraft:iron_ingot"},{"item":"minecraft:enchanted_book"}],"result":{"item":"divinebeast:self"}}
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "divinebeast",
+  "ingredients": [
+    { "item": "minecraft:echo_shard" },
+    { "item": "minecraft:echo_shard" },
+    { "item": "minecraft:echo_shard" },
+    { "item": "minecraft:iron_ingot" },
+    { "item": "minecraft:iron_ingot" },
+    { "item": "minecraft:enchanted_book" },
+    { "item": "divinebeast:real_particle" }
+  ],
+  "result": { "item": "divinebeast:self" }
+}

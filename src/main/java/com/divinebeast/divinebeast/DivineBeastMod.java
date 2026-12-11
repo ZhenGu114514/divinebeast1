@@ -41,6 +41,27 @@ public class DivineBeastMod {
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
 
         ModItems.register(modBus);
+        // 第 1 批：粒子体系状态效果 + 旋转附魔
+        com.divinebeast.divinebeast.item.ModEffects.register(modBus);
+        com.divinebeast.divinebeast.item.ModEnchantments.register(modBus);
+        com.divinebeast.divinebeast.item.RotationHandler.register();
+        // 第 2 批：情绪值 / 技能点 / 实虚两系技能树（服务端权威）
+        com.divinebeast.divinebeast.skill.SkillSystem.register();
+        // 第 3 批：粒子材料掉落来源（击杀 / 挖矿）
+        com.divinebeast.divinebeast.item.ParticleDrops.register();
+        // 第 4 批：回收程序事件 + 死亡→虚之海→捏体回归
+        com.divinebeast.divinebeast.skill.RecycleProgram.register();
+        com.divinebeast.divinebeast.world.VoidSeaSystem.register();
+        // 第 6 批：四纪元推进 + 阵营声望 + 遗迹结构
+        com.divinebeast.divinebeast.world.EraSystem.register();
+        com.divinebeast.divinebeast.skill.FactionSystem.register();
+        com.divinebeast.divinebeast.world.RuinGenerator.register();
+        // 第 7 批第 2 部分：乐土维度祝福（无限飞行 + 高等级正面效果）
+        com.divinebeast.divinebeast.world.ParadiseSystem.register();
+        // 第 8 批：成就
+        com.divinebeast.divinebeast.skill.AdvancementSystem.register();
+        // 第 11 批：合成条件 / 不消耗处理
+        com.divinebeast.divinebeast.item.CraftingGateSystem.register();
         // 三个中立 boss 的「同名方块」（可分解为锭 → 合成武器/盔甲）
         com.divinebeast.divinebeast.block.ModBlocks.register(modBus);
         // 三个中立 boss『我』『兽』『祂』：实体与属性注册
@@ -78,6 +99,9 @@ public class DivineBeastMod {
         // 中立 boss 的 Steve 模型 + Steve 皮肤渲染
         DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
                 () -> () -> com.divinebeast.divinebeast.client.BossClient.init(modBus));
+        // 第 2 批：情绪 HUD + K 键技能树界面
+        DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
+                () -> () -> com.divinebeast.divinebeast.client.SkillClient.init(modBus));
         // FTB Quests 可选前置：装有时把内置任务书章节注入服务端 config（不引用 FTB 类）
         com.divinebeast.divinebeast.integration.FTBQuestsCompat.registerIfPresent();
 
@@ -85,6 +109,8 @@ public class DivineBeastMod {
             // 只有走到这里才会真正加载这几个类（内含 Curios API 引用）
             CuriosCompat.register();
             CuriosEffects.register();
+            // 第 1 批新增的 5 个饰品（Curios 属性加成）
+            com.divinebeast.divinebeast.curio.NewCurios.register();
             MomentEffects.register();
             BeastEffects.register();
             AscensionEffects.register();
@@ -119,6 +145,7 @@ public class DivineBeastMod {
             // 只带回长期状态；死亡抉择的临时挂起标记（asc_pending）不跨重生保留，
             // 否则重生的瞬间会被残留的超时逻辑当作“未选择”再次传送。
             if (key.startsWith(MOD_ID + ".") && !key.equals("divinebeast.asc_pending")
+                    && !key.equals("divinebeast.gaze")
                     && !dst.contains(key)) {
                 dst.put(key, src.get(key).copy());
             }

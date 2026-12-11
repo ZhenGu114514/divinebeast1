@@ -1,1 +1,13 @@
-{"type":"minecraft:crafting_shapeless","group":"divinebeast","ingredients":[{"item":"minecraft:gold_ingot"},{"item":"minecraft:gold_ingot"},{"item":"minecraft:gold_ingot"},{"item":"minecraft:gold_ingot"},{"item":"minecraft:netherite_ingot"},{"item":"minecraft:enchanted_book"}],"result":{"item":"divinebeast:supreme"}}
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "divinebeast",
+  "ingredients": [
+    { "item": "minecraft:gold_ingot" },
+    { "item": "minecraft:gold_ingot" },
+    { "item": "minecraft:netherite_ingot" },
+    { "item": "minecraft:enchanted_book" },
+    { "item": "divinebeast:dual_particle_core" },
+    { "item": "divinebeast:void_dust" }
+  ],
+  "result": { "item": "divinebeast:supreme" }
+}

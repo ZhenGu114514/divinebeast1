@@ -23,5 +23,13 @@ public final class BossClient {
         event.registerEntityRenderer(ModEntities.SELF_BOSS.get(), BossRenderer::new);
         event.registerEntityRenderer(ModEntities.BEAST_BOSS.get(), BossRenderer::new);
         event.registerEntityRenderer(ModEntities.HE_BOSS.get(), BossRenderer::new);
+        // 第 3 批：三柱神渲染器
+        event.registerEntityRenderer(ModEntities.PILLAR_GOD.get(), PillarGodRenderer::new);
+        // 第 5 批：镜像主角渲染器
+        event.registerEntityRenderer(ModEntities.MIRROR_BOSS.get(), MirrorBossRenderer::new);
+        // 第 7 批：原初黑洞 / 超脱者 / 至高神渲染器
+        event.registerEntityRenderer(ModEntities.BLACK_HOLE_BOSS.get(), BlackHoleBossRenderer::new);
+        event.registerEntityRenderer(ModEntities.TRANSCENDER_BOSS.get(), TranscenderBossRenderer::new);
+        event.registerEntityRenderer(ModEntities.SUPREME_BOSS.get(), SupremeBossRenderer::new);
     }
 }

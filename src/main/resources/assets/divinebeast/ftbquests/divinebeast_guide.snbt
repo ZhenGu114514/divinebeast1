@@ -572,6 +572,279 @@
 			x: -2.0d
 			y: 8.0d
 		}
+		,{
+			dependencies: ["1D1CEA57E0000100"]
+			description: [
+				"{\"translate\":\"divinebeast.ftb.new.hub\"}"
+			]
+			id: "1D1CEA57E0003000"
+			optional: true
+			tasks: [{
+				id: "1D1CEA57E0003001"
+				item: "divinebeast:void_dust"
+				type: "item"
+			}]
+			title: "{\"translate\":\"divinebeast.ftb.new.hub.title\"}"
+			x: 8.0d
+			y: 0.0d
+		}
+		,{
+			dependencies: ["1D1CEA57E0003000"]
+			description: [
+				"{\"translate\":\"divinebeast.ftb.new.void_particle\"}"
+			]
+			id: "1D1CEA57E0003100"
+			optional: true
+			tasks: [{
+				id: "1D1CEA57E0003101"
+				item: "divinebeast:void_particle"
+				type: "item"
+			}]
+			title: "{\"translate\":\"item.divinebeast.void_particle\"}"
+			x: 10.0d
+			y: 0.0d
+		}
+		,{
+			dependencies: ["1D1CEA57E0003100"]
+			description: [
+				"{\"translate\":\"divinebeast.ftb.new.real_particle\"}"
+			]
+			id: "1D1CEA57E0003200"
+			optional: true
+			tasks: [{
+				id: "1D1CEA57E0003201"
+				item: "divinebeast:real_particle"
+				type: "item"
+			}]
+			title: "{\"translate\":\"item.divinebeast.real_particle\"}"
+			x: 12.0d
+			y: 0.0d
+		}
+		,{
+			dependencies: ["1D1CEA57E0003200"]
+			description: [
+				"{\"translate\":\"divinebeast.ftb.new.dual_core\"}"
+			]
+			id: "1D1CEA57E0003300"
+			optional: true
+			tasks: [{
+				id: "1D1CEA57E0003301"
+				item: "divinebeast:dual_particle_core"
+				type: "item"
+			}]
+			title: "{\"translate\":\"item.divinebeast.dual_particle_core\"}"
+			x: 14.0d
+			y: 0.0d
+		}
+		,{
+			dependencies: ["1D1CEA57E0003000"]
+			description: [
+				"{\"translate\":\"divinebeast.ftb.new.skill\"}"
+			]
+			id: "1D1CEA57E0003400"
+			optional: true
+			tasks: [{
+				id: "1D1CEA57E0003401"
+				item: "divinebeast:void_dust"
+				type: "item"
+				count: 3
+			}]
+			title: "{\"translate\":\"key.divinebeast.skills\"}"
+			x: 10.0d
+			y: 2.0d
+		}
+		,{
+			dependencies: ["1D1CEA57E0003000"]
+			description: [
+				"{\"translate\":\"divinebeast.ftb.new.time_core\"}"
+			]
+			id: "1D1CEA57E0003500"
+			optional: true
+			tasks: [{
+				id: "1D1CEA57E0003501"
+				item: "divinebeast:time_core"
+				type: "item"
+			}]
+			title: "{\"translate\":\"block.divinebeast.time_core\"}"
+			x: 10.0d
+			y: 4.0d
+		}
+		,{
+			dependencies: ["1D1CEA57E0003500"]
+			description: [
+				"{\"translate\":\"divinebeast.ftb.new.memory\"}"
+			]
+			id: "1D1CEA57E0003600"
+			optional: true
+			tasks: [{
+				id: "1D1CEA57E0003601"
+				item: "divinebeast:memory_film"
+				type: "item"
+			}]
+			title: "{\"translate\":\"item.divinebeast.memory_film\"}"
+			x: 12.0d
+			y: 4.0d
+		}
+		,{
+			dependencies: ["1D1CEA57E0003600"]
+			description: [
+				"{\"translate\":\"divinebeast.ftb.new.ten_jumps\"}"
+			]
+			id: "1D1CEA57E0003700"
+			optional: true
+			tasks: [{
+				advancement: "divinebeast:ten_jumps"
+				id: "1D1CEA57E0003701"
+				type: "advancement"
+			}]
+			title: "{\"translate\":\"advancement.divinebeast.ten_jumps.title\"}"
+			x: 14.0d
+			y: 4.0d
+		}
+		,{
+			dependencies: ["1D1CEA57E0003700"]
+			description: [
+				"{\"translate\":\"divinebeast.ftb.new.singularity\"}"
+			]
+			id: "1D1CEA57E0003800"
+			optional: true
+			tasks: [{
+				id: "1D1CEA57E0003801"
+				item: "divinebeast:singularity_core"
+				type: "item"
+			}]
+			title: "{\"translate\":\"item.divinebeast.singularity_core\"}"
+			x: 16.0d
+			y: 4.0d
+		}
+		,{
+			dependencies: ["1D1CEA57E0003800"]
+			description: [
+				"{\"translate\":\"divinebeast.ftb.new.unlimited\"}"
+			]
+			id: "1D1CEA57E0003900"
+			optional: true
+			tasks: [{
+				advancement: "divinebeast:unlimited_jumps"
+				id: "1D1CEA57E0003901"
+				type: "advancement"
+			}]
+			title: "{\"translate\":\"advancement.divinebeast.unlimited_jumps.title\"}"
+			x: 18.0d
+			y: 4.0d
+		}
+		,{
+			dependencies: ["1D1CEA57E0003000"]
+			description: [
+				"{\"translate\":\"divinebeast.ftb.new.myth_offering\"}"
+			]
+			id: "1D1CEA57E0003A00"
+			optional: true
+			tasks: [{
+				id: "1D1CEA57E0003A01"
+				item: "divinebeast:myth_offering"
+				type: "item"
+			}]
+			title: "{\"translate\":\"item.divinebeast.myth_offering\"}"
+			x: 10.0d
+			y: 6.0d
+		}
+		,{
+			dependencies: ["1D1CEA57E0003000"]
+			description: [
+				"{\"translate\":\"divinebeast.ftb.new.era_altar\"}"
+			]
+			id: "1D1CEA57E0003B00"
+			optional: true
+			tasks: [{
+				id: "1D1CEA57E0003B01"
+				item: "divinebeast:era_altar"
+				type: "item"
+			}]
+			title: "{\"translate\":\"block.divinebeast.era_altar\"}"
+			x: 10.0d
+			y: 8.0d
+		}
+		,{
+			dependencies: ["1D1CEA57E0003B00"]
+			description: [
+				"{\"translate\":\"divinebeast.ftb.new.era_destruction\"}"
+			]
+			id: "1D1CEA57E0003C00"
+			optional: true
+			tasks: [{
+				advancement: "divinebeast:era_destruction"
+				id: "1D1CEA57E0003C01"
+				type: "advancement"
+			}]
+			title: "{\"translate\":\"advancement.divinebeast.era_destruction.title\"}"
+			x: 12.0d
+			y: 8.0d
+		}
+		,{
+			dependencies: ["1D1CEA57E0003000"]
+			description: [
+				"{\"translate\":\"divinebeast.ftb.new.blackhole\"}"
+			]
+			id: "1D1CEA57E0003D00"
+			optional: true
+			tasks: [{
+				id: "1D1CEA57E0003D01"
+				item: "divinebeast:blackhole_summon"
+				type: "item"
+			}]
+			title: "{\"translate\":\"item.divinebeast.blackhole_summon\"}"
+			x: 10.0d
+			y: 10.0d
+		}
+		,{
+			dependencies: ["1D1CEA57E0003D00"]
+			description: [
+				"{\"translate\":\"divinebeast.ftb.new.transcender\"}"
+			]
+			id: "1D1CEA57E0003E00"
+			optional: true
+			tasks: [{
+				id: "1D1CEA57E0003E01"
+				item: "divinebeast:transcender_summon"
+				type: "item"
+			}]
+			title: "{\"translate\":\"item.divinebeast.transcender_summon\"}"
+			x: 12.0d
+			y: 10.0d
+		}
+		,{
+			dependencies: ["1D1CEA57E0003E00"]
+			description: [
+				"{\"translate\":\"divinebeast.ftb.new.supreme\"}"
+			]
+			id: "1D1CEA57E0003F00"
+			optional: true
+			tasks: [{
+				id: "1D1CEA57E0003F01"
+				item: "divinebeast:supreme_summon"
+				type: "item"
+			}]
+			title: "{\"translate\":\"item.divinebeast.supreme_summon\"}"
+			x: 14.0d
+			y: 10.0d
+		}
+		,{
+			dependencies: ["1D1CEA57E0003F00"]
+			description: [
+				"{\"translate\":\"divinebeast.ftb.new.paradise\"}"
+			]
+			id: "1D1CEA57E0004000"
+			optional: true
+			tasks: [{
+				id: "1D1CEA57E0004001"
+				item: "divinebeast:paradise_key"
+				type: "item"
+			}]
+			title: "{\"translate\":\"item.divinebeast.paradise_key\"}"
+			x: 16.0d
+			y: 10.0d
+		}
 	]
 	title: "{\"translate\":\"divinebeast.ftb.chapter\"}"
 }

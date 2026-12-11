@@ -1,1 +1,15 @@
-{"type":"minecraft:crafting_shapeless","group":"divinebeast","ingredients":[{"item":"minecraft:golden_apple"},{"item":"minecraft:golden_apple"},{"item":"minecraft:golden_apple"},{"item":"minecraft:emerald"},{"item":"minecraft:emerald"},{"item":"minecraft:emerald"},{"item":"minecraft:honey_bottle"},{"item":"minecraft:honey_bottle"},{"item":"minecraft:honey_bottle"}],"result":{"item":"divinebeast:life"}}
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "divinebeast",
+  "ingredients": [
+    { "item": "minecraft:golden_apple" },
+    { "item": "minecraft:golden_apple" },
+    { "item": "minecraft:emerald" },
+    { "item": "minecraft:emerald" },
+    { "item": "minecraft:honey_bottle" },
+    { "item": "minecraft:honey_bottle" },
+    { "item": "divinebeast:myth_tear" },
+    { "item": "divinebeast:void_dust" }
+  ],
+  "result": { "item": "divinebeast:life" }
+}

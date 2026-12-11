@@ -1,6 +1,11 @@
 {
   "replace": false,
   "values": [
-    "divinebeast:coward_choice"
+    "divinebeast:coward_choice",
+    "divinebeast:emotion_resonator",
+    "divinebeast:recycle_suppressor",
+    "divinebeast:myth_relic",
+    "divinebeast:void_sea_bottle",
+    "divinebeast:supreme_love"
   ]
 }

@@ -80,6 +80,18 @@ public final class Networking {
                 CircleRenderMessage::encode,
                 CircleRenderMessage::decode,
                 CircleRenderMessage::handle);
+        CHANNEL.registerMessage(nextId++, SkillSyncMessage.class,
+                SkillSyncMessage::encode,
+                SkillSyncMessage::decode,
+                SkillSyncMessage::handle);
+        CHANNEL.registerMessage(nextId++, SkillSpendMessage.class,
+                SkillSpendMessage::encode,
+                SkillSpendMessage::decode,
+                SkillSpendMessage::handle);
+        CHANNEL.registerMessage(nextId++, TimeJumpMessage.class,
+                TimeJumpMessage::encode,
+                TimeJumpMessage::decode,
+                TimeJumpMessage::handle);
     }
 
     public static void sendToServer(Object message) {

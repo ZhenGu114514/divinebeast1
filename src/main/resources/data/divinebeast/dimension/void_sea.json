@@ -1,0 +1,16 @@
+{
+  "type": "divinebeast:void_sea",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "divinebeast:void_sea",
+      "layers": [
+        {
+          "block": "minecraft:obsidian",
+          "height": 1
+        }
+      ],
+      "structure_overrides": []
+    }
+  }
+}

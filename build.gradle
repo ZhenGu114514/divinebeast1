@@ -8,7 +8,7 @@ plugins {
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 
-version = '1.7.75'
+version = '1.9.7'
 group = 'com.divinebeast'
 archivesBaseName = 'divinebeast'
 
@@ -63,6 +63,429 @@ minecraft {
 
 // 数据生成输出目录（runData 生成物会进入这里）
 sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+// ======================================================================
+// 第 1 批（1.8.0）资源生成：
+//   * 贴图：构建时用 java.awt 现场绘制（16×16 物品 / 18×18 状态图标），
+//           仓库里不存放、也不复用任何原版贴图；
+//   * 物品模型 & 配方：由下面的脚本批量生成 JSON，避免手写几十个重复文件。
+// ======================================================================
+def batch1GeneratedDir = layout.buildDirectory.dir('generated/batch1').get().asFile
+
+tasks.register('generateBatch1Assets') {
+    outputs.dir(batch1GeneratedDir)
+    doLast {
+        batch1GeneratedDir.deleteDir()
+        def itemDir = new File(batch1GeneratedDir, 'assets/divinebeast/textures/item')
+        def effectDir = new File(batch1GeneratedDir, 'assets/divinebeast/textures/mob_effect')
+        def modelDir = new File(batch1GeneratedDir, 'assets/divinebeast/models/item')
+        def recipeDir = new File(batch1GeneratedDir, 'data/divinebeast/recipes')
+        [itemDir, effectDir, modelDir, recipeDir].each { it.mkdirs() }
+
+        def newImg = { int size -> new java.awt.image.BufferedImage(size, size,
+                java.awt.image.BufferedImage.TYPE_INT_ARGB) }
+        def color = { int rgb -> new java.awt.Color(rgb) }
+        def savePng = { java.awt.image.BufferedImage img, File dir, String name ->
+            javax.imageio.ImageIO.write(img, 'png', new File(dir, name + '.png'))
+        }
+
+        def drawItem = { java.awt.Graphics2D g, int base, int hi, String shape ->
+            switch (shape) {
+                case 'orb':
+                    g.setColor(color(base)); g.fillOval(3, 3, 10, 10)
+                    g.setColor(color(hi)); g.fillOval(5, 4, 4, 3)
+                    break
+                case 'dust':
+                    g.setColor(color(base))
+                    g.fillRect(3, 4, 2, 2); g.fillRect(7, 6, 2, 2); g.fillRect(11, 9, 2, 2)
+                    g.fillRect(5, 10, 2, 2); g.fillRect(9, 2, 2, 2)
+                    g.setColor(color(hi)); g.fillRect(8, 7, 1, 1); g.fillRect(12, 10, 1, 1)
+                    break
+                case 'swirl':
+                    g.setColor(color(base)); g.fillOval(3, 3, 10, 10)
+                    g.setColor(color(hi)); g.drawArc(4, 4, 8, 8, 30, 240)
+                    g.drawArc(2, 2, 12, 12, 200, 120)
+                    break
+                case 'dual':
+                    g.setColor(color(0x7B3FB8)); g.fillArc(2, 2, 12, 12, 90, 180)
+                    g.setColor(color(0xC9A227)); g.fillArc(2, 2, 12, 12, 270, 180)
+                    g.setColor(color(hi)); g.fillOval(6, 6, 4, 4)
+                    break
+                case 'tear':
+                    g.setColor(color(base))
+                    g.fillPolygon([8, 4, 12] as int[], [2, 10, 10] as int[], 3)
+                    g.fillOval(4, 8, 8, 6)
+                    g.setColor(color(hi)); g.fillOval(6, 8, 2, 3)
+                    break
+                case 'shell':
+                    g.setColor(color(base)); g.fillArc(2, 4, 12, 12, 0, 180)
+                    g.setColor(color(hi)); g.drawArc(3, 5, 10, 10, 0, 180)
+                    g.drawLine(8, 6, 8, 12)
+                    break
+                case 'diamond':
+                    g.setColor(color(base))
+                    g.fillPolygon([8, 13, 8, 3] as int[], [2, 8, 14, 8] as int[], 4)
+                    g.setColor(color(hi)); g.fillPolygon([8, 10, 8, 6] as int[], [4, 8, 10, 8] as int[], 4)
+                    break
+                case 'singularity':
+                    g.setColor(color(base)); g.fillOval(2, 2, 12, 12)
+                    g.setColor(color(hi)); g.drawOval(1, 4, 14, 8)
+                    g.setColor(color(0xFFFFFF)); g.fillRect(7, 7, 2, 2)
+                    break
+                case 'star':
+                    g.setColor(color(base))
+                    g.fillPolygon([8, 10, 14, 11, 12, 8, 4, 5, 2, 6] as int[],
+                            [1, 6, 6, 9, 14, 11, 14, 9, 6, 6] as int[], 10)
+                    g.setColor(color(hi)); g.fillRect(7, 6, 2, 2)
+                    break
+                case 'rift':
+                    g.setColor(color(base)); g.fillOval(2, 2, 12, 12)
+                    g.setColor(color(hi)); g.drawOval(3, 3, 10, 10)
+                    g.setColor(color(0x120018)); g.fillOval(6, 6, 4, 4)
+                    g.setColor(color(hi)); g.drawLine(8, 1, 8, 4)
+                    g.drawLine(8, 12, 8, 15)
+                    break
+                case 'film':
+                    g.setColor(color(base)); g.fillRect(2, 4, 12, 8)
+                    g.setColor(color(hi)); g.fillRect(3, 5, 10, 6)
+                    g.setColor(color(0x333333))
+                    g.fillRect(4, 5, 1, 1); g.fillRect(7, 5, 1, 1); g.fillRect(10, 5, 1, 1)
+                    g.fillRect(4, 10, 1, 1); g.fillRect(7, 10, 1, 1); g.fillRect(10, 10, 1, 1)
+                    break
+                case 'key':
+                    g.setColor(color(base)); g.fillOval(2, 2, 6, 6)
+                    g.fillRect(6, 6, 8, 2)
+                    g.fillRect(11, 8, 2, 2)
+                    g.setColor(color(hi)); g.fillOval(3, 3, 2, 2)
+                    break
+                case 'paper':
+                    g.setColor(color(base)); g.fillRect(3, 2, 10, 12)
+                    g.setColor(color(hi)); g.fillRect(4, 3, 8, 2)
+                    g.setColor(color(0x6B5B3A)); g.fillRect(5, 6, 6, 1); g.fillRect(5, 8, 6, 1)
+                    g.fillRect(5, 10, 4, 1)
+                    break
+                case 'bottle':
+                    g.setColor(color(base)); g.fillRect(5, 2, 6, 2); g.fillRect(6, 4, 4, 3)
+                    g.fillOval(3, 7, 10, 7)
+                    g.setColor(color(hi)); g.fillRect(5, 9, 2, 3)
+                    break
+                case 'amulet':
+                    g.setColor(color(base)); g.drawOval(3, 1, 10, 6)
+                    g.fillOval(4, 6, 8, 8)
+                    g.setColor(color(hi)); g.fillOval(6, 8, 2, 2)
+                    break
+                case 'shield':
+                    g.setColor(color(base))
+                    g.fillPolygon([8, 14, 13, 8, 3, 2] as int[], [2, 5, 12, 14, 12, 5] as int[], 6)
+                    g.setColor(color(hi)); g.fillRect(7, 5, 2, 6)
+                    break
+                case 'ring':
+                    g.setColor(color(base)); g.drawOval(2, 2, 12, 12)
+                    g.setColor(color(hi)); g.fillOval(6, 1, 4, 4)
+                    break
+                case 'heart':
+                    g.setColor(color(base))
+                    g.fillOval(3, 4, 5, 5); g.fillOval(8, 4, 5, 5)
+                    g.fillPolygon([3, 8, 13] as int[], [8, 14, 8] as int[], 3)
+                    g.setColor(color(hi)); g.fillRect(5, 5, 2, 2)
+                    break
+                default:
+                    g.setColor(color(base)); g.fillRect(4, 4, 8, 8)
+            }
+        }
+
+        // 物品：名称 / 底色 / 高光 / 形状
+        def items = [
+                ['void_particle', 0x7B3FB8, 0xD9A6FF, 'orb'],
+                ['void_dust', 0x8B5FC8, 0xE3C6FF, 'dust'],
+                ['real_particle', 0xC9A227, 0xFFE99A, 'orb'],
+                ['spinning_real_particle', 0xB8860B, 0xFFF2A0, 'swirl'],
+                ['dual_particle_core', 0x9B7BFF, 0xFFE99A, 'dual'],
+                ['myth_tear', 0xF2F2F2, 0xFFFFFF, 'tear'],
+                ['chitin', 0x6B4F3A, 0xB08B63, 'shell'],
+                ['spirit_crystal', 0x63D6C8, 0xC8FFF4, 'diamond'],
+                ['singularity_core', 0x1A1A1A, 0x9B7BFF, 'singularity'],
+                ['transcendence_proof', 0xFFD700, 0xFFF7D0, 'star'],
+                ['era_page', 0xC9B38A, 0xEFE4C8, 'paper'],
+                ['emotion_surge_tonic', 0xE0379B, 0xFFC2E3, 'bottle'],
+                ['void_still_tonic', 0x3A6EA5, 0xC2E3FF, 'bottle'],
+                ['real_affinity_tonic', 0xD8C05A, 0xFFF2C2, 'bottle'],
+                ['emotion_resonator', 0xE0379B, 0xFFC2E3, 'amulet'],
+                ['recycle_suppressor', 0x5A62C8, 0xC2C8FF, 'shield'],
+                ['myth_relic', 0xF2F2F2, 0xFFD700, 'ring'],
+                ['void_sea_bottle', 0x2C4A8A, 0xB8D8FF, 'bottle'],
+                ['supreme_love', 0xFF4D6D, 0xFFC2CE, 'heart'],
+                ['pillar_summon', 0x9B7BFF, 0xFFE99A, 'star'],
+                ['void_rift', 0x5B2C8A, 0xC8A8FF, 'rift'],
+                ['memory_film', 0xE8D8B0, 0x9B7BFF, 'film'],
+                ['myth_offering', 0xFFF0C0, 0xFFD700, 'tear'],
+                ['machine_offering', 0x9AA4B0, 0xE0E8F0, 'orb'],
+                ['alien_offering', 0x7FB88A, 0xD0FFB0, 'shell'],
+                ['blackhole_summon', 0x101018, 0x9B7BFF, 'singularity'],
+                ['transcender_summon', 0xF0F0FF, 0x88FFFF, 'star'],
+                ['supreme_summon', 0xFFF7D0, 0xFFD700, 'ring'],
+                ['bestiary', 0xC9B38A, 0xEFE4C8, 'paper'],
+                ['paradise_key', 0x9BE8A8, 0xFFF7D0, 'key']
+        ]
+        items.each { spec ->
+            def name = (String) spec[0]
+            def img = newImg(16)
+            def g = img.createGraphics()
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
+                    java.awt.RenderingHints.VALUE_ANTIALIAS_OFF)
+            drawItem(g, (int) spec[1], (int) spec[2], (String) spec[3])
+            g.dispose()
+            savePng(img, itemDir, name)
+            def model = [parent: 'minecraft:item/generated',
+                         textures: [layer0: "divinebeast:item/" + name]]
+            new File(modelDir, name + '.json').text = groovy.json.JsonOutput.toJson(model)
+        }
+
+        // 状态效果图标（18×18）：情绪激昂=上升箭头 / 虚粒静滞=横杠 / 实粒亲和=菱形
+        def effects = [
+                ['emotion_surge', 0xE0379B, 'arrow'],
+                ['void_still', 0x3A6EA5, 'bar'],
+                ['real_affinity', 0xD8C05A, 'diamond18']
+        ]
+        effects.each { spec ->
+            def img = newImg(18)
+            def g = img.createGraphics()
+            int base = (int) spec[1]
+            g.setColor(color(base))
+            switch ((String) spec[2]) {
+                case 'arrow':
+                    g.fillPolygon([9, 15, 11, 11, 7, 7, 3] as int[], [2, 9, 9, 16, 16, 9, 9] as int[], 7)
+                    break
+                case 'bar':
+                    g.fillRect(3, 7, 12, 4)
+                    g.fillRect(7, 3, 4, 12)
+                    break
+                default:
+                    g.fillPolygon([9, 15, 9, 3] as int[], [2, 9, 16, 9] as int[], 4)
+                    break
+            }
+            g.setColor(color(0xFFFFFF))
+            g.fillRect(8, 8, 2, 2)
+            g.dispose()
+            savePng(img, effectDir, (String) spec[0])
+        }
+
+        // ---- 第 5 批：时间机器方块（方块状态 / 方块模型 / 方块贴图 / 物品模型）----
+        def blockstateDir = new File(batch1GeneratedDir, 'assets/divinebeast/blockstates')
+        def blockModelDir = new File(batch1GeneratedDir, 'assets/divinebeast/models/block')
+        def blockTexDir = new File(batch1GeneratedDir, 'assets/divinebeast/textures/block')
+        [blockstateDir, blockModelDir, blockTexDir].each { it.mkdirs() }
+        def newBlocks = [
+                ['time_core', 0x4A2A6A, 0xD0A0FF, 'core'],
+                ['time_platform', 0x2A2A4A, 0x8A8AC8, 'platform'],
+                ['era_altar', 0x7B3F2A, 0xE0A050, 'altar']
+        ]
+        newBlocks.each { spec ->
+            def name = (String) spec[0]
+            def img = newImg(16)
+            def g = img.createGraphics()
+            int base = (int) spec[1]
+            int hi = (int) spec[2]
+            g.setColor(color(base)); g.fillRect(0, 0, 16, 16)
+            g.setColor(color(hi))
+            if (((String) spec[3]) == 'core') {
+                g.drawRect(2, 2, 11, 11)
+                g.fillRect(7, 4, 2, 8)
+                g.fillRect(4, 7, 8, 2)
+            } else if (((String) spec[3]) == 'altar') {
+                g.drawRect(1, 1, 14, 14)
+                g.drawRect(3, 3, 10, 10)
+                g.fillRect(6, 6, 4, 4)
+                g.drawLine(8, 0, 8, 2)
+                g.drawLine(8, 14, 8, 16)
+            } else {
+                g.drawLine(1, 1, 14, 14)
+                g.drawLine(14, 1, 1, 14)
+                g.drawRect(3, 3, 9, 9)
+            }
+            g.dispose()
+            savePng(img, blockTexDir, name)
+            new File(blockModelDir, name + '.json').text = groovy.json.JsonOutput.toJson(
+                    [parent: 'minecraft:block/cube_all',
+                     textures: [all: "divinebeast:block/" + name]])
+            new File(blockstateDir, name + '.json').text = groovy.json.JsonOutput.toJson(
+                    [variants: ['': [model: "divinebeast:block/" + name]]])
+            new File(modelDir, name + '.json').text = groovy.json.JsonOutput.toJson(
+                    [parent: "divinebeast:block/" + name])
+        }
+
+        // ---- 第 6 批：遗迹战利品表 ----
+        def lootDir = new File(batch1GeneratedDir, 'data/divinebeast/loot_tables/chests')
+        lootDir.mkdirs()
+        new File(lootDir, 'ruin.json').text = groovy.json.JsonOutput.toJson([
+                type: 'minecraft:chest',
+                pools: [[rolls: 3, entries: [
+                        [type: 'minecraft:item', name: 'divinebeast:void_particle', weight: 10,
+                         functions: [[function: 'minecraft:set_count', count: [min: 2, max: 6]]]],
+                        [type: 'minecraft:item', name: 'divinebeast:real_particle', weight: 10,
+                         functions: [[function: 'minecraft:set_count', count: [min: 2, max: 6]]]],
+                        [type: 'minecraft:item', name: 'divinebeast:void_dust', weight: 5],
+                        [type: 'minecraft:item', name: 'divinebeast:era_page', weight: 4],
+                        [type: 'minecraft:item', name: 'divinebeast:spirit_crystal', weight: 3],
+                        [type: 'minecraft:item', name: 'divinebeast:chitin', weight: 3],
+                        [type: 'minecraft:item', name: 'minecraft:gold_ingot', weight: 6,
+                         functions: [[function: 'minecraft:set_count', count: [min: 1, max: 4]]]],
+                        [type: 'minecraft:item', name: 'divinebeast:myth_tear', weight: 1]
+                ]]]
+        ])
+        // 智械遗迹
+        new File(lootDir, 'machine.json').text = groovy.json.JsonOutput.toJson([
+                type: 'minecraft:chest',
+                pools: [[rolls: 3, entries: [
+                        [type: 'minecraft:item', name: 'divinebeast:real_particle', weight: 12,
+                         functions: [[function: 'minecraft:set_count', count: [min: 3, max: 8]]]],
+                        [type: 'minecraft:item', name: 'divinebeast:spinning_real_particle', weight: 6],
+                        [type: 'minecraft:item', name: 'divinebeast:machine_offering', weight: 3],
+                        [type: 'minecraft:item', name: 'minecraft:iron_ingot', weight: 8,
+                         functions: [[function: 'minecraft:set_count', count: [min: 2, max: 8]]]],
+                        [type: 'minecraft:item', name: 'minecraft:redstone', weight: 8,
+                         functions: [[function: 'minecraft:set_count', count: [min: 4, max: 12]]]],
+                        [type: 'minecraft:item', name: 'divinebeast:memory_film', weight: 1]
+                ]]]
+        ])
+        // 虫巢
+        new File(lootDir, 'alien.json').text = groovy.json.JsonOutput.toJson([
+                type: 'minecraft:chest',
+                pools: [[rolls: 3, entries: [
+                        [type: 'minecraft:item', name: 'divinebeast:chitin', weight: 12,
+                         functions: [[function: 'minecraft:set_count', count: [min: 3, max: 8]]]],
+                        [type: 'minecraft:item', name: 'divinebeast:spirit_crystal', weight: 8,
+                         functions: [[function: 'minecraft:set_count', count: [min: 1, max: 4]]]],
+                        [type: 'minecraft:item', name: 'divinebeast:alien_offering', weight: 3],
+                        [type: 'minecraft:item', name: 'minecraft:emerald', weight: 6,
+                         functions: [[function: 'minecraft:set_count', count: [min: 2, max: 6]]]]
+                ]]]
+        ])
+        // 灵族圣地
+        new File(lootDir, 'spirit.json').text = groovy.json.JsonOutput.toJson([
+                type: 'minecraft:chest',
+                pools: [[rolls: 3, entries: [
+                        [type: 'minecraft:item', name: 'divinebeast:spirit_crystal', weight: 12,
+                         functions: [[function: 'minecraft:set_count', count: [min: 3, max: 6]]]],
+                        [type: 'minecraft:item', name: 'divinebeast:myth_tear', weight: 5],
+                        [type: 'minecraft:item', name: 'divinebeast:era_page', weight: 4],
+                        [type: 'minecraft:item', name: 'divinebeast:void_dust', weight: 8],
+                        [type: 'minecraft:item', name: 'minecraft:amethyst_shard', weight: 5,
+                         functions: [[function: 'minecraft:set_count', count: [min: 2, max: 6]]]]
+                ]]]
+        ])
+
+        // ---- 第 8 批：成就 ----
+        def advDir = new File(batch1GeneratedDir, 'data/divinebeast/advancements')
+        advDir.mkdirs()
+        def advancements = [
+                ['root', null, 'minecraft:tick', 'divinebeast:deity', 'task',
+                 'minecraft:textures/block/obsidian.png'],
+                ['pillar_god', 'root', 'minecraft:impossible', 'divinebeast:myth_tear', 'goal', null],
+                ['black_hole', 'root', 'minecraft:impossible', 'divinebeast:singularity_core', 'challenge', null],
+                ['transcender', 'root', 'minecraft:impossible', 'divinebeast:transcendence_proof', 'challenge', null],
+                ['supreme', 'root', 'minecraft:impossible', 'divinebeast:dual_particle_core', 'challenge', null],
+                ['era_destruction', 'root', 'minecraft:impossible', 'divinebeast:era_page', 'goal', null],
+                ['ten_jumps', 'root', 'minecraft:impossible', 'divinebeast:memory_film', 'goal', null],
+                ['unlimited_jumps', 'ten_jumps', 'minecraft:impossible', 'divinebeast:singularity_core', 'challenge', null],
+                ['paradise', 'root', 'minecraft:impossible', 'divinebeast:paradise_key', 'goal', null],
+                ['void_sea', 'root', 'minecraft:impossible', 'divinebeast:void_sea_bottle', 'goal', null]
+        ]
+        advancements.each { spec ->
+            def name = (String) spec[0]
+            def display = [icon: [item: (String) spec[3]],
+                           title: [translate: "advancement.divinebeast." + name + ".title"],
+                           description: [translate: "advancement.divinebeast." + name + ".description"],
+                           frame: (String) spec[4]]
+            if (spec[5] != null) {
+                display.background = (String) spec[5]
+            }
+            def advancement = [display: display,
+                               criteria: [impossible: [trigger: (String) spec[2]]]]
+            if (spec[1] != null) {
+                advancement.parent = "divinebeast:" + ((String) spec[1])
+            }
+            new File(advDir, name + '.json').text = groovy.json.JsonOutput.toJson(advancement)
+        }
+
+        // 配方：全部无序合成
+        def shapeless = { List ingredients, String result ->
+            [type: 'minecraft:crafting_shapeless',
+             ingredients: ingredients.collect { [item: it] },
+             result: [item: result, count: 1]]
+        }
+        def recipes = [
+                ['void_dust', ['divinebeast:void_particle', 'divinebeast:void_particle',
+                               'divinebeast:void_particle', 'divinebeast:void_particle'],
+                 'divinebeast:void_dust'],
+                ['spinning_real_particle', ['divinebeast:real_particle', 'minecraft:amethyst_shard'],
+                 'divinebeast:spinning_real_particle'],
+                ['dual_particle_core', ['divinebeast:void_dust', 'divinebeast:spinning_real_particle',
+                                        'minecraft:nether_star'], 'divinebeast:dual_particle_core'],
+                ['emotion_surge_tonic', ['divinebeast:void_particle', 'minecraft:glass_bottle',
+                                         'minecraft:sugar'], 'divinebeast:emotion_surge_tonic'],
+                ['void_still_tonic', ['divinebeast:real_particle', 'minecraft:glass_bottle',
+                                      'minecraft:glowstone_dust'], 'divinebeast:void_still_tonic'],
+                ['real_affinity_tonic', ['divinebeast:real_particle', 'minecraft:glass_bottle',
+                                         'minecraft:quartz'], 'divinebeast:real_affinity_tonic'],
+                ['emotion_resonator', ['divinebeast:void_dust', 'minecraft:gold_ingot',
+                                       'minecraft:amethyst_shard'], 'divinebeast:emotion_resonator'],
+                ['recycle_suppressor', ['divinebeast:spinning_real_particle', 'minecraft:iron_ingot',
+                                        'divinebeast:void_dust'], 'divinebeast:recycle_suppressor'],
+                ['myth_relic', ['divinebeast:myth_tear', 'minecraft:ghast_tear',
+                                'minecraft:gold_ingot'], 'divinebeast:myth_relic'],
+                ['void_sea_bottle', ['divinebeast:void_dust', 'minecraft:glass_bottle',
+                                     'minecraft:prismarine_shard'], 'divinebeast:void_sea_bottle'],
+                ['supreme_love', ['divinebeast:myth_tear', 'minecraft:golden_apple',
+                                  'divinebeast:void_dust'], 'divinebeast:supreme_love'],
+                ['pillar_summon', ['divinebeast:dual_particle_core', 'divinebeast:self_compass',
+                                   'divinebeast:beast_compass', 'divinebeast:he_compass'],
+                 'divinebeast:pillar_summon'],
+                ['void_rift', ['divinebeast:void_dust', 'minecraft:ender_pearl',
+                               'minecraft:obsidian'], 'divinebeast:void_rift'],
+                ['time_core', ['divinebeast:dual_particle_core', 'minecraft:clock',
+                               'minecraft:obsidian', 'minecraft:obsidian',
+                               'minecraft:obsidian', 'minecraft:obsidian'],
+                 'divinebeast:time_core'],
+                ['time_platform', ['minecraft:obsidian', 'minecraft:obsidian',
+                                   'divinebeast:void_dust', 'minecraft:ender_pearl'],
+                 'divinebeast:time_platform'],
+                ['memory_film', ['minecraft:paper', 'minecraft:amethyst_shard',
+                                 'divinebeast:void_dust'], 'divinebeast:memory_film'],
+                ['era_altar', ['minecraft:obsidian', 'minecraft:gold_block',
+                               'divinebeast:era_page', 'divinebeast:void_dust'],
+                 'divinebeast:era_altar'],
+                ['myth_offering', ['divinebeast:myth_tear', 'minecraft:golden_apple',
+                                   'divinebeast:void_dust'], 'divinebeast:myth_offering'],
+                ['machine_offering', ['divinebeast:spinning_real_particle', 'minecraft:iron_ingot',
+                                      'minecraft:redstone'], 'divinebeast:machine_offering'],
+                ['alien_offering', ['divinebeast:chitin', 'divinebeast:spirit_crystal',
+                                    'divinebeast:void_dust'], 'divinebeast:alien_offering'],
+                ['blackhole_summon', ['divinebeast:dual_particle_core', 'divinebeast:void_dust',
+                                      'minecraft:obsidian', 'minecraft:end_crystal'],
+                 'divinebeast:blackhole_summon'],
+                ['transcender_summon', ['divinebeast:singularity_core', 'minecraft:nether_star',
+                                        'divinebeast:spinning_real_particle'],
+                 'divinebeast:transcender_summon'],
+                ['supreme_summon', ['divinebeast:myth_tear', 'divinebeast:chitin',
+                                    'divinebeast:spirit_crystal', 'divinebeast:dual_particle_core',
+                                    'divinebeast:era_page'], 'divinebeast:supreme_summon'],
+                ['bestiary', ['minecraft:book', 'divinebeast:void_dust', 'minecraft:paper'],
+                 'divinebeast:bestiary'],
+                ['paradise_key', ['divinebeast:myth_tear', 'minecraft:golden_apple',
+                                  'minecraft:end_stone'], 'divinebeast:paradise_key']
+        ]
+        recipes.each { r ->
+            new File(recipeDir, ((String) r[0]) + '.json').text =
+                    groovy.json.JsonOutput.toJson(shapeless((List) r[1], (String) r[2]))
+        }
+
+        println "[divinebeast] 第 1 批资源已生成：物品贴图 ${items.size()} 张、状态图标 ${effects.size()} 张、配方 ${recipes.size()} 条"
+    }
+}
+
+sourceSets.main.resources.srcDir batch1GeneratedDir
+tasks.named('processResources') { dependsOn 'generateBatch1Assets' }
 
 repositories {
     // Curios 官方 Maven —— 仅在启用下方 Curios API 依赖时需要
