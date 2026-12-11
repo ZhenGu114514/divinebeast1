@@ -60,12 +60,29 @@ public final class DivineBeastConfig {
                     "True One: 97 Myriad - x10 loot on kills and x10 block-break XP (default: false)")
             .define("htrue_magnet_loot", false);
 
-    /** 竞技场自动逻辑总开关：关闭后靠近场地不再自动投放水晶/建造/清理（默认开启） */
-    public static final ForgeConfigSpec.BooleanValue ARENA_AUTOMATION = BUILDER
-            .comment("竞技场自动逻辑（投放水晶/圆环/仪式/场地清理/掉落物清理）总开关 (default: true)",
-                    "Arena automation master switch (crystal / rings / ritual / cleanup) (default: true)",
-                    "如果靠近竞技场区域卡顿，可设为 false 完全停止竞技场扫描与建造")
-            .define("arena_automation", true);
+    /**
+     * 遗迹生成（区块加载时生成§小遗迹宝箱）—— <b>默认关闭</b>。
+     *
+     * <p>它是此前"传送到未探索区域后服务端硬死锁、无法退出世界"的元凶：
+     * 区块加载事件里做世界读写会造成区块生成重入死锁。现在即使打开也已改为
+     * "只入队、在正常 tick 里执行"，但仍默认关闭以彻底排除风险。
+     */
+    public static final ForgeConfigSpec.BooleanValue RUIN_GENERATION = BUILDER
+            .comment("区块加载时生成小遗迹/宝箱 (default: false)",
+                    "Generate small ruins/chests when chunks load (default: false)",
+                    "⚠ 默认关闭：开启后仍有性能风险；排查卡顿时请保持 false")
+            .define("ruin_generation", false);
+
+    /**
+     * 三个 boss 竞技场自动逻辑总开关 —— <b>默认关闭</b>：
+     * 关闭时靠近/传送到场地不会投放水晶、不建圆环、不跑仪式、不做任何扫描；
+     * 需要打 boss 时再在配置里改为 true。
+     */
+    public static final ForgeConfigSpec.BooleanValue BOSS_ARENA_ENABLED = BUILDER
+            .comment("三个 boss 竞技场自动逻辑（水晶/圆环/仪式/场地改造）(default: false)",
+                    "Boss arena automation: crystal / rings / ritual / terrain (default: false)",
+                    "默认关闭：防止传送到 arena 区域时自动触发生成；打 boss 前改为 true")
+            .define("boss_arena_enabled", false);
 
     public static final ForgeConfigSpec SPEC = BUILDER.build();
 

@@ -791,5 +791,6 @@
   "skill.family.absorption.name": "伤害吸收",
   "skill.family.absorption.desc": "获得额外伤害吸收护盾",
   "divinebeast.msg.rings_build": "末影水晶破碎 —— 开始建造 5 个圆柱圆环……",
-  "divinebeast.msg.rings_ready": "圆环建造完成，开始改造场地！"
+  "divinebeast.msg.rings_ready": "圆环建造完成，开始改造场地！",
+  "divinebeast.msg.arena_disabled": "竞技场自动逻辑已关闭（配置 boss_arena_enabled=false）"
 }

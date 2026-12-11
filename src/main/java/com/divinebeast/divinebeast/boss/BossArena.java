@@ -499,8 +499,8 @@ public final class BossArena {
         if (kind == null) {
             return;
         }
-        // 总开关：配置里可完全关闭竞技场自动逻辑（卡顿排查用）
-        if (!com.divinebeast.divinebeast.DivineBeastConfig.ARENA_AUTOMATION.get()) {
+        // 总开关：默认关闭（配置 boss_arena_enabled=false），靠近场地不做任何事
+        if (!com.divinebeast.divinebeast.DivineBeastConfig.BOSS_ARENA_ENABLED.get()) {
             return;
         }
         // 高空俯视的玩家：持续清空坠落距离，落地前不掉伤害

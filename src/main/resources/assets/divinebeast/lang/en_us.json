@@ -790,5 +790,6 @@
   "skill.family.absorption.name": "Absorption",
   "skill.family.absorption.desc": "Gain extra absorption shield",
   "divinebeast.msg.rings_build": "The End Crystal shatters — building the 5 cylindrical rings...",
-  "divinebeast.msg.rings_ready": "Rings complete, remaking the arena!"
+  "divinebeast.msg.rings_ready": "Rings complete, remaking the arena!",
+  "divinebeast.msg.arena_disabled": "Arena automation is disabled (boss_arena_enabled=false)"
 }

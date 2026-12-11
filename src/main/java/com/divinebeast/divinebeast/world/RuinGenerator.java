@@ -7,22 +7,34 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.ChunkEvent;
 
+import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 /**
  * 遗迹结构（区块加载时按坐标哈希确定性地生成）。
  *
- * <p><b>第 14 批安全修复</b>：区块加载事件里只做最轻量的哈希判断并立即返回，
- * 所有世界查询（高度图 / 出生点 / setBlock）都延迟到服务器主线程的下一 tick，
- * 且只操作当前区块内坐标，避免在区块加载线程里触发递归加载导致服务端卡死
- * （表现为液体不流动、无法交互实体、退出世界卡住）。
+ * <p><b>第 17 批致命卡死修复（真实原因）</b>：{@code MinecraftServer.execute()}
+ * 在<b>已经处于服务端主线程</b>时是<b>立即执行</b>的（BlockableEventLoop 的行为），
+ * 而区块加载事件又是在主线程"区块生成/加载过程中"触发的——于是上一版所谓的
+ * "延迟到下一 tick"实际变成了<b>在区块生成过程中重入世界读写</b>，
+ * 在传送到未探索区域（大量区块同时加载）时会造成服务端线程<b>硬死锁</b>：
+ * 游戏完全卡死、区块停止加载、无法退出世界（只能任务管理器结束进程）、
+ * 日志里也没有任何异常（线程卡住，来不及写日志）。
+ *
+ * <p>现在改为：区块加载事件里<b>只记录坐标</b>到队列，由
+ * {@link TickEvent.ServerTickEvent} 在正常 tick 内取出执行，绝不在区块事件里做任何世界操作。
+ * 并且默认<b>关闭</b>（配置 {@code ruin_generation=false}），完全不生成遗迹。
  */
 public final class RuinGenerator {
 
     private static final Set<String> BUILT = ConcurrentHashMap.newKeySet();
+    /** 待生成队列：只在 ServerTickEvent 里消费，绝不在区块加载事件内执行 */
+    private static final Queue<Runnable> PENDING = new ConcurrentLinkedQueue<>();
     private static final String[] LOOT_TABLES = {
             "chests/ruin", "chests/machine", "chests/alien", "chests/spirit"
     };
@@ -32,13 +44,22 @@ public final class RuinGenerator {
 
     public static void register() {
         MinecraftForge.EVENT_BUS.addListener(RuinGenerator::onChunkLoad);
+        MinecraftForge.EVENT_BUS.addListener(RuinGenerator::onServerTick);
+    }
+
+    private static boolean enabled() {
+        try {
+            return com.divinebeast.divinebeast.DivineBeastConfig.RUIN_GENERATION.get();
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private static void onChunkLoad(ChunkEvent.Load event) {
-        if (!(event.getLevel() instanceof ServerLevel level)) {
+        if (!enabled() || !(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
-        // 只在服务器主线程处理；区块加载线程直接跳过
+        // 只在服务器主线程记录；区块生成线程直接跳过
         if (!level.getServer().isSameThread()) {
             return;
         }
@@ -53,13 +74,30 @@ public final class RuinGenerator {
             return;
         }
         int variant = (int) Math.floorMod(hash / 90L, (long) LOOT_TABLES.length);
-        level.getServer().execute(() -> {
+        // 只入队，不在区块事件里做任何世界操作
+        PENDING.offer(() -> build(level, cx, cz, variant));
+    }
+
+    /** 每 tick 最多处理少量队列任务，避免传送时大量区块同时入队造成尖峰。 */
+    private static void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        if (!enabled()) {
+            PENDING.clear();
+            return;
+        }
+        for (int i = 0; i < 8; i++) {
+            Runnable task = PENDING.poll();
+            if (task == null) {
+                break;
+            }
             try {
-                build(level, cx, cz, variant);
+                task.run();
             } catch (Throwable ignored) {
                 // 结构生成失败绝不能影响服务端主线程
             }
-        });
+        }
     }
 
     private static void build(ServerLevel level, int chunkX, int chunkZ, int variant) {

@@ -31,6 +31,13 @@ public class ArenaTeleporterItem extends Item {
         if (level.isClientSide || !(player instanceof ServerPlayer serverPlayer)) {
             return InteractionResultHolder.success(stack);
         }
+        // 竞技场自动逻辑默认关闭：关闭时不传送（避免传送到未选定的默认坐标/触发任何生成）
+        if (!com.divinebeast.divinebeast.DivineBeastConfig.BOSS_ARENA_ENABLED.get()) {
+            serverPlayer.displayClientMessage(net.minecraft.network.chat.Component
+                    .translatable("divinebeast.msg.arena_disabled")
+                    .withStyle(net.minecraft.ChatFormatting.GRAY), true);
+            return InteractionResultHolder.pass(stack);
+        }
         ServerLevel target = switch (kind) {
             case SELF -> serverPlayer.server.getLevel(Level.OVERWORLD);
             case BEAST -> serverPlayer.server.getLevel(Level.NETHER);
