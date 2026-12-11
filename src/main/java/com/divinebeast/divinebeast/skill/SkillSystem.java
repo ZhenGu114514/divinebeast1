@@ -293,6 +293,12 @@ public final class SkillSystem {
                 player.addEffect(new MobEffectInstance(MobEffects.JUMP, 60,
                         Math.max(0, jump - 1), false, false, false));
             }
+            int absorption = (int) SkillTrees.totalFlat(masks(player),
+                    SkillTrees.Family.ABSORPTION);
+            if (absorption > 0) {
+                player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 60,
+                        Math.max(0, absorption - 1), false, false, false));
+            }
         }
     }
 

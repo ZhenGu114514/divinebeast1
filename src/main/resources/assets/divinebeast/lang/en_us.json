@@ -578,7 +578,10 @@
   "skill.divinebeast.points": "Skill Points: %s / %s",
   "skill.divinebeast.tree.real": "Real Line (Defense / Survival)",
   "skill.divinebeast.tree.void": "Void Line (Offense / Emotion)",
-  "skill.divinebeast.hint": "Click a skill to unlock · unlock families tier by tier · K to toggle",
+  "skill.divinebeast.hint": "Click a skill to level it up · same effects are merged into one row · K to toggle",
+  "skill.divinebeast.tab.real": "R",
+  "skill.divinebeast.tab.void": "V",
+  "skill.divinebeast.tab.common": "C",
   "skill.divinebeast.hud_emotion": "Emotion %s / %s",
   "skill.divinebeast.hud_points": "Skill Points %s / %s",
   "skill.divinebeast.hud_hint": "[K] Skill Tree",
@@ -783,5 +786,7 @@
   "skill.family.jump.name": "Jump",
   "skill.family.jump.desc": "Jump boost",
   "skill.family.revive.name": "Revive",
-  "skill.family.revive.desc": "Revive on death (5 min cooldown)"
+  "skill.family.revive.desc": "Revive on death (5 min cooldown)",
+  "skill.family.absorption.name": "Absorption",
+  "skill.family.absorption.desc": "Gain extra absorption shield"
 }

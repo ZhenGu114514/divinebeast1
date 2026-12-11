@@ -41,6 +41,7 @@ public final class SkillTrees {
         EMOTION_GAIN("emotion_gain", 0.0D, 0.05D),
         EMOTION_ATTACK("emotion_attack", 0.0D, 0.02D),
         JUMP("jump", 1.0D, 0.0D),
+        ABSORPTION("absorption", 1.0D, 0.0D),
         REVIVE("revive", 0.0D, 0.0D);
 
         public final String nameKey;
@@ -84,7 +85,7 @@ public final class SkillTrees {
     private static final Family[] REAL_FAMILIES = {
             Family.MAX_HEALTH, Family.ARMOR, Family.DAMAGE_REDUCTION, Family.DODGE,
             Family.REGEN, Family.HEAL_ON_HURT, Family.KNOCKBACK, Family.THORNS,
-            Family.SPEED, Family.LUCK, Family.MAX_HEALTH
+            Family.SPEED, Family.LUCK, Family.ABSORPTION
     };
     private static final Family[] VOID_FAMILIES = {
             Family.ATTACK, Family.CRIT, Family.LIFESTEAL, Family.EMOTION_GAIN,

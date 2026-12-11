@@ -579,7 +579,10 @@
   "skill.divinebeast.points": "技能点：%s / %s",
   "skill.divinebeast.tree.real": "实界线（防守 / 生存）",
   "skill.divinebeast.tree.void": "虚界线（进攻 / 情绪）",
-  "skill.divinebeast.hint": "点击技能解锁 · 同一家族需按层级依次解锁 · K 开关界面",
+  "skill.divinebeast.hint": "点击技能升级 · 同名效果合并为一行 · K 开关界面",
+  "skill.divinebeast.tab.real": "实",
+  "skill.divinebeast.tab.void": "虚",
+  "skill.divinebeast.tab.common": "共",
   "skill.divinebeast.hud_emotion": "情绪 %s / %s",
   "skill.divinebeast.hud_points": "技能点 %s / %s",
   "skill.divinebeast.hud_hint": "[K] 技能树",
@@ -784,5 +787,7 @@
   "skill.family.jump.name": "跳跃",
   "skill.family.jump.desc": "跳跃提升",
   "skill.family.revive.name": "复生",
-  "skill.family.revive.desc": "死亡时复生（冷却 5 分钟）"
+  "skill.family.revive.desc": "死亡时复生（冷却 5 分钟）",
+  "skill.family.absorption.name": "伤害吸收",
+  "skill.family.absorption.desc": "获得额外伤害吸收护盾"
 }
