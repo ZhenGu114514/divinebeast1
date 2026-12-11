@@ -103,6 +103,7 @@ public final class VoidSeaSystem {
         MinecraftForge.EVENT_BUS.addListener(VoidSeaSystem::onDeath);
         MinecraftForge.EVENT_BUS.addListener(VoidSeaSystem::onPlayerTick);
         MinecraftForge.EVENT_BUS.addListener(VoidSeaSystem::onLogout);
+        MinecraftForge.EVENT_BUS.addListener(VoidSeaSystem::onLogin);
     }
 
     private static final class Pending {
@@ -188,11 +189,46 @@ public final class VoidSeaSystem {
         if (event.getEntity() instanceof ServerPlayer player) {
             Pending pending = PENDING.remove(player.getUUID());
             if (pending != null) {
-                player.teleportTo(pending.returnLevel, pending.returnPos.x, pending.returnPos.y,
-                        pending.returnPos.z, player.getYRot(), player.getXRot());
+                // 掉线时绝不传送（传送会加载区块，可能卡住退出流程）：
+                // 把返回点记进玩家持久数据，下次登录时再送回。
+                var data = player.getPersistentData();
+                data.putString("divinebeast.voidsea.return_dim",
+                        pending.returnLevel.dimension().location().toString());
+                data.putDouble("divinebeast.voidsea.return_x", pending.returnPos.x);
+                data.putDouble("divinebeast.voidsea.return_y", pending.returnPos.y);
+                data.putDouble("divinebeast.voidsea.return_z", pending.returnPos.z);
                 player.setHealth(Math.max(1.0F, player.getMaxHealth() * 0.5F));
             }
         }
+    }
+
+    private static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        var data = player.getPersistentData();
+        if (!data.contains("divinebeast.voidsea.return_dim")) {
+            return;
+        }
+        String dimId = data.getString("divinebeast.voidsea.return_dim");
+        double x = data.getDouble("divinebeast.voidsea.return_x");
+        double y = data.getDouble("divinebeast.voidsea.return_y");
+        double z = data.getDouble("divinebeast.voidsea.return_z");
+        data.remove("divinebeast.voidsea.return_dim");
+        data.remove("divinebeast.voidsea.return_x");
+        data.remove("divinebeast.voidsea.return_y");
+        data.remove("divinebeast.voidsea.return_z");
+        if (player.getServer() == null) {
+            return;
+        }
+        ResourceLocation location = ResourceLocation.tryParse(dimId);
+        ServerLevel target = location == null ? null : player.getServer().getLevel(
+                ResourceKey.create(Registries.DIMENSION, location));
+        if (target == null) {
+            target = player.getServer().overworld();
+        }
+        player.teleportTo(target, x, y, z, player.getYRot(), player.getXRot());
+        player.setHealth(Math.max(1.0F, player.getMaxHealth() * 0.5F));
     }
 
     /** 从背包（含副手）里消耗一瓶虚之海之瓶。 */

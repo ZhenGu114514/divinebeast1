@@ -1184,7 +1184,9 @@ public final class BossArena {
             double[] top = orbitPosition(summon, data, outer, slot * perSlot + topCell);
             BlockPos target = BlockPos.containing(top[0], top[1] + 1.0D, top[2]);
             if (level.getBlockState(target).isAir()) {
-                level.setBlock(target, fluid.defaultBlockState(), 2);
+                // 第 14 批修复：用 UPDATE_ALL + 调度流体 tick，让铺出的流体能真正流动
+                level.setBlock(target, fluid.defaultBlockState(), 3);
+                level.scheduleTick(target, fluid, 5);
                 summon.job.protectedKeys.add(target.asLong());
             }
         }
@@ -1668,7 +1670,7 @@ public final class BossArena {
         if (job == null) {
             return;
         }
-        int budget = 3000;
+        int budget = 512;
         while (budget > 0 && job.ring < job.summon.ringRadii.size()) {
             int capacity = job.summon.ringSlots.get(job.ring);
             while (budget > 0 && job.cell < capacity) {

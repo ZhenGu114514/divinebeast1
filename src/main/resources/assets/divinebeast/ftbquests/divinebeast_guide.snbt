@@ -651,7 +651,7 @@
 			}]
 			title: "{\"translate\":\"key.divinebeast.skills\"}"
 			x: 10.0d
-			y: 2.0d
+			y: 4.0d
 		}
 		,{
 			dependencies: ["1D1CEA57E0003000"]
@@ -667,7 +667,7 @@
 			}]
 			title: "{\"translate\":\"block.divinebeast.time_core\"}"
 			x: 10.0d
-			y: 4.0d
+			y: 8.0d
 		}
 		,{
 			dependencies: ["1D1CEA57E0003500"]
@@ -683,7 +683,7 @@
 			}]
 			title: "{\"translate\":\"item.divinebeast.memory_film\"}"
 			x: 12.0d
-			y: 4.0d
+			y: 8.0d
 		}
 		,{
 			dependencies: ["1D1CEA57E0003600"]
@@ -699,7 +699,7 @@
 			}]
 			title: "{\"translate\":\"advancement.divinebeast.ten_jumps.title\"}"
 			x: 14.0d
-			y: 4.0d
+			y: 8.0d
 		}
 		,{
 			dependencies: ["1D1CEA57E0003700"]
@@ -715,7 +715,7 @@
 			}]
 			title: "{\"translate\":\"item.divinebeast.singularity_core\"}"
 			x: 16.0d
-			y: 4.0d
+			y: 8.0d
 		}
 		,{
 			dependencies: ["1D1CEA57E0003800"]
@@ -731,7 +731,7 @@
 			}]
 			title: "{\"translate\":\"advancement.divinebeast.unlimited_jumps.title\"}"
 			x: 18.0d
-			y: 4.0d
+			y: 8.0d
 		}
 		,{
 			dependencies: ["1D1CEA57E0003000"]
@@ -747,7 +747,7 @@
 			}]
 			title: "{\"translate\":\"item.divinebeast.myth_offering\"}"
 			x: 10.0d
-			y: 6.0d
+			y: 12.0d
 		}
 		,{
 			dependencies: ["1D1CEA57E0003000"]
@@ -763,7 +763,7 @@
 			}]
 			title: "{\"translate\":\"block.divinebeast.era_altar\"}"
 			x: 10.0d
-			y: 8.0d
+			y: 16.0d
 		}
 		,{
 			dependencies: ["1D1CEA57E0003B00"]
@@ -779,7 +779,7 @@
 			}]
 			title: "{\"translate\":\"advancement.divinebeast.era_destruction.title\"}"
 			x: 12.0d
-			y: 8.0d
+			y: 16.0d
 		}
 		,{
 			dependencies: ["1D1CEA57E0003000"]
@@ -795,7 +795,7 @@
 			}]
 			title: "{\"translate\":\"item.divinebeast.blackhole_summon\"}"
 			x: 10.0d
-			y: 10.0d
+			y: 20.0d
 		}
 		,{
 			dependencies: ["1D1CEA57E0003D00"]
@@ -811,7 +811,7 @@
 			}]
 			title: "{\"translate\":\"item.divinebeast.transcender_summon\"}"
 			x: 12.0d
-			y: 10.0d
+			y: 20.0d
 		}
 		,{
 			dependencies: ["1D1CEA57E0003E00"]
@@ -827,7 +827,7 @@
 			}]
 			title: "{\"translate\":\"item.divinebeast.supreme_summon\"}"
 			x: 14.0d
-			y: 10.0d
+			y: 20.0d
 		}
 		,{
 			dependencies: ["1D1CEA57E0003F00"]
@@ -843,7 +843,7 @@
 			}]
 			title: "{\"translate\":\"item.divinebeast.paradise_key\"}"
 			x: 16.0d
-			y: 10.0d
+			y: 20.0d
 		}
 	]
 	title: "{\"translate\":\"divinebeast.ftb.chapter\"}"

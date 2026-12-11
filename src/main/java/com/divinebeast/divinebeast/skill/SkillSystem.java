@@ -351,9 +351,10 @@ public final class SkillSystem {
         if (heal > 0.0D) {
             player.heal((float) heal);
         }
-        // 反伤
+        // 反伤（防递归：反伤造成的伤害不再触发反伤）
         double thorns = SkillTrees.totalFlat(own, SkillTrees.Family.THORNS);
-        if (thorns > 0.0D && event.getSource().getEntity() instanceof LivingEntity attacker) {
+        if (thorns > 0.0D && event.getSource().getEntity() instanceof LivingEntity attacker
+                && attacker != player && !"thorns".equals(event.getSource().getMsgId())) {
             attacker.hurt(player.damageSources().thorns(player), (float) thorns);
         }
     }

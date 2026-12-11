@@ -13,15 +13,12 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 第 9 批：遗迹结构（区块加载时按坐标哈希确定性地生成）。
+ * 遗迹结构（区块加载时按坐标哈希确定性地生成）。
  *
- * <p>四种遗迹：
- * <ol>
- *   <li>黑曜石遗迹 —— 5×5 黑曜石平台 + 战利品箱（chests/ruin）</li>
- *   <li>智械遗迹 —— 5×5 铁块平台 + 红石块四角 + 战利品箱（chests/machine）</li>
- *   <li>虫巢 —— 5×5 蜜脾块平台 + 战利品箱（chests/alien）</li>
- *   <li>灵族圣地 —— 5×5 紫珀平台 + 末地石四角 + 战利品箱（chests/spirit）</li>
- * </ol>
+ * <p><b>第 14 批安全修复</b>：区块加载事件里只做最轻量的哈希判断并立即返回，
+ * 所有世界查询（高度图 / 出生点 / setBlock）都延迟到服务器主线程的下一 tick，
+ * 且只操作当前区块内坐标，避免在区块加载线程里触发递归加载导致服务端卡死
+ * （表现为液体不流动、无法交互实体、退出世界卡住）。
  */
 public final class RuinGenerator {
 
@@ -41,30 +38,43 @@ public final class RuinGenerator {
         if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
+        // 只在服务器主线程处理；区块加载线程直接跳过
+        if (!level.getServer().isSameThread()) {
+            return;
+        }
         int cx = event.getChunk().getPos().x;
         int cz = event.getChunk().getPos().z;
         long hash = mix(cx, cz);
         if (Math.floorMod(hash, 90L) != 0L) {
             return;
         }
-        BlockPos spawn = level.getSharedSpawnPos();
-        int wx = cx * 16 + 8;
-        int wz = cz * 16 + 8;
-        if (Math.abs(wx - spawn.getX()) < 400 || Math.abs(wz - spawn.getZ()) < 400) {
-            return;
-        }
         String key = level.dimension().location() + ":" + cx + ":" + cz;
         if (!BUILT.add(key)) {
             return;
         }
-        int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, wx, wz);
-        BlockPos center = new BlockPos(wx, y + 1, wz);
         int variant = (int) Math.floorMod(hash / 90L, (long) LOOT_TABLES.length);
-        level.getServer().execute(() -> build(level, center, variant));
+        level.getServer().execute(() -> {
+            try {
+                build(level, cx, cz, variant);
+            } catch (Throwable ignored) {
+                // 结构生成失败绝不能影响服务端主线程
+            }
+        });
     }
 
-    private static void build(ServerLevel level, BlockPos center, int variant) {
-        if (!level.isLoaded(center) || !level.getBlockState(center).isAir()) {
+    private static void build(ServerLevel level, int chunkX, int chunkZ, int variant) {
+        if (!level.hasChunk(chunkX, chunkZ)) {
+            return;
+        }
+        int wx = chunkX * 16 + 8;
+        int wz = chunkZ * 16 + 8;
+        BlockPos spawn = level.getSharedSpawnPos();
+        if (Math.abs(wx - spawn.getX()) < 400 || Math.abs(wz - spawn.getZ()) < 400) {
+            return;
+        }
+        int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, wx, wz);
+        BlockPos center = new BlockPos(wx, y + 1, wz);
+        if (!level.getBlockState(center).isAir()) {
             return;
         }
         var floor = switch (variant) {
@@ -82,8 +92,7 @@ public final class RuinGenerator {
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
                 boolean isCorner = Math.abs(dx) == 2 && Math.abs(dz) == 2;
-                level.setBlockAndUpdate(center.offset(dx, 0, dz),
-                        isCorner ? corner : floor);
+                level.setBlockAndUpdate(center.offset(dx, 0, dz), isCorner ? corner : floor);
             }
         }
         BlockPos chestPos = center.above();

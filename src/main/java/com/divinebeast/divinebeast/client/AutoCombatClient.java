@@ -39,6 +39,10 @@ public final class AutoCombatClient {
         if (player == null || gameMode == null || minecraft.level == null) {
             return;
         }
+        // 玩家正在手动按住右键（拉弓 / 举盾 / 蓄三叉戟）：不接管，避免自动释放打断手动使用
+        if (minecraft.options.keyUse.isDown()) {
+            return;
+        }
         if (!minecraft.options.keyAttack.isDown()) {
             return;
         }
