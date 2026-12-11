@@ -528,8 +528,6 @@ public final class BossArena {
             }
             case PHASE_CRYSTAL -> {
                 if (anyPlayerNear(level, data)) {
-                    // 末地：水晶还没打碎就已经在场地里建出 5 个圆柱环
-                    advanceEndRingPrebuild(level, data, kind);
                     tickCrystal(level, data);
                 }
             }
@@ -633,7 +631,9 @@ public final class BossArena {
                 ? FLOOR_DEPTH - 1
                 : findGround(level, x, z);
         data.setArenaY(expectedY0 + 1.0D);
-        END_PREBUILDS.put(level.dimension(), new EndRingPrebuild());
+        // 第 17 批：圆环改为"打碎水晶后才开始建"，水晶阶段不再预建
+        END_PREBUILDS.remove(level.dimension());
+        END_PREBUILT_READY.remove(level.dimension());
         broadcast(level, Component.translatable("divinebeast.msg.boss.crystal", bossName(kind)));
         LOGGER.info("[divinebeast] {} 场地的末影水晶已投放于 ({}, {}, {})",
                 level.dimension().location(), x, y, z);
@@ -658,8 +658,12 @@ public final class BossArena {
                 if (dx * dx + dz * dz > radius * radius) {
                     continue;
                 }
-                level.setBlock(new BlockPos(centerX + dx, y, centerZ + dz),
-                        Blocks.BEDROCK.defaultBlockState(), 2);
+                BlockPos pos = new BlockPos(centerX + dx, y, centerZ + dz);
+                if (!level.hasChunk(Math.floorDiv(pos.getX(), 16),
+                        Math.floorDiv(pos.getZ(), 16))) {
+                    continue;
+                }
+                level.setBlock(pos, Blocks.BEDROCK.defaultBlockState(), 2);
             }
         }
         LOGGER.info("[divinebeast] {} 已在 ({}, {}, {}) 生成半径 {} 的基岩平台",
@@ -695,6 +699,10 @@ public final class BossArena {
         data.clearCrystal();
         data.setPhase(PHASE_RITUAL);
         SUMMONS.put(level.dimension(), new Summon());
+        // 第 17 批：水晶打碎后才开始建造 5 个圆柱环；环建完之前不做场地改造
+        END_PREBUILT_READY.remove(level.dimension());
+        END_PREBUILDS.put(level.dimension(), new EndRingPrebuild());
+        broadcast(level, Component.translatable("divinebeast.msg.rings_build"));
         // 法阵改由客户端自绘发光线条：这里只通知客户端"开始画"
         Networking.sendToAll(new CircleRenderMessage(kindFor(level.dimension()) == null ? 0
                 : kindFor(level.dimension()).ordinal(), data.siteX(), data.siteZ(), circleY(data), true));
@@ -728,7 +736,9 @@ public final class BossArena {
             switch (summon.stage) {
                 case STAGE_INTRO -> {
                     emitCircle(level, kind, data, summon.timer);
-                    if (++summon.timer >= INTRO_TICKS) {
+                    // 圆环已在 tickRitual 顶部推进；建完 5 个圆柱环后才进入场地改造
+                    boolean ringsReady = END_PREBUILT_READY.contains(level.dimension());
+                    if (++summon.timer >= INTRO_TICKS && ringsReady) {
                         summon.stage = STAGE_ABSORB;
                         summon.timer = 0;
                         beginAbsorb(level, kind, data, summon);
@@ -922,12 +932,8 @@ public final class BossArena {
                 old.discard();
             }
         }
-        // 三个维度都一样：水晶打碎前建好的 5 个圆柱环不清理、继续建完；
+        // 三个维度都一样：水晶打碎后建好的 5 个圆柱环登记为初始圆环；
         // 仪式清出来的方块再去建"其余的环"
-        END_PREBUILT_READY.remove(level.dimension());
-        if (!END_PREBUILDS.containsKey(level.dimension())) {
-            END_PREBUILDS.put(level.dimension(), new EndRingPrebuild());
-        }
         summon.orbitCells.clear();
         summon.ringKeys.clear();
         summon.usableCells.clear();
@@ -937,7 +943,8 @@ public final class BossArena {
         summon.job.fluidCursor = -1;
         resetRings(summon);
         adoptEndRings(data, summon, kind);
-        LOGGER.info("[divinebeast] {} 接管水晶打碎前预建的圆环（{} 环），清出的方块将用于其余环",
+        END_PREBUILT_READY.remove(level.dimension());
+        LOGGER.info("[divinebeast] {} 接管水晶打碎后建好的圆环（{} 环），清出的方块将用于其余环",
                 level.dimension().location(), summon.ringRadii.size());
         LOGGER.info("[divinebeast] {} 法阵开始吸收场地（至少 {} tick，开场先摆 {} 块方块组成 {} 个环）",
                 level.dimension().location(), ABSORB_MIN_TICKS, ORBIT_BASE_FILL,
@@ -955,6 +962,12 @@ public final class BossArena {
             for (int cell = 0; cell < capacity; cell++) {
                 double[] pos = orbitPosition(summon, data, ring, cell);
                 BlockPos target = BlockPos.containing(pos[0], pos[1], pos[2]);
+                // 未加载的区块直接跳过：getBlockState 会强制加载/生成区块，
+                // 场地周围上百个区块逐个同步生成会卡死服务端（传送后"区块停止加载"的元凶之一）
+                if (!level.hasChunk(Math.floorDiv(target.getX(), 16),
+                        Math.floorDiv(target.getZ(), 16))) {
+                    continue;
+                }
                 if (!level.getBlockState(target).isAir()) {
                     level.setBlock(target, Blocks.AIR.defaultBlockState(), 2);
                 }
@@ -1680,6 +1693,12 @@ public final class BossArena {
             while (budget > 0 && job.cell < capacity) {
                 double[] pos = orbitPosition(job.summon, data, job.ring, job.cell);
                 BlockPos target = BlockPos.containing(pos[0], pos[1], pos[2]);
+                // 区块还没加载：本 tick 先不继续（不消耗预算），等区块加载后再建，
+                // 避免预建过程强制加载大量区块造成传送后卡死
+                if (!level.hasChunk(Math.floorDiv(target.getX(), 16),
+                        Math.floorDiv(target.getZ(), 16))) {
+                    return;
+                }
                 if (level.getBlockState(target).isAir()) {
                     level.setBlock(target,
                             prebuildRingBlock(kind, target, job.ring, job.cell), 2);
@@ -1695,7 +1714,8 @@ public final class BossArena {
         if (job.ring >= job.summon.ringRadii.size()) {
             END_PREBUILDS.remove(level.dimension());
             END_PREBUILT_READY.add(level.dimension());
-            LOGGER.info("[divinebeast] {} 圆环已在水晶打碎前建好（5 个圆柱环）",
+            broadcast(level, Component.translatable("divinebeast.msg.rings_ready"));
+            LOGGER.info("[divinebeast] {} 圆环已建好（5 个圆柱环），开始场地改造",
                     level.dimension().location());
         }
     }

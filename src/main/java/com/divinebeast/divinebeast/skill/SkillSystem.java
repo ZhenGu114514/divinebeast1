@@ -154,6 +154,8 @@ public final class SkillSystem {
                     .withStyle(ChatFormatting.AQUA), false);
             sp.level().playSound(null, sp.getX(), sp.getY(), sp.getZ(),
                     SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.5F, 1.6F);
+            // 立即同步到客户端：技能点/技能界面立刻显示，不需要再点一下
+            sync(sp);
         }
     }
 
@@ -275,6 +277,10 @@ public final class SkillSystem {
     private static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) {
             return;
+        }
+        // 每 10 tick 同步一次客户端（技能点/情绪/技能树状态），保证 HUD 与技能界面实时
+        if (player.tickCount % 10 == 0) {
+            sync(player);
         }
         if (player.tickCount % 20 == 0) {
             refreshAttributes(player);

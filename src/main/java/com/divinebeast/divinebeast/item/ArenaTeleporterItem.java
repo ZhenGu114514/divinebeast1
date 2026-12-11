@@ -54,6 +54,8 @@ public class ArenaTeleporterItem extends Item {
             }
             y = crystalY - 5.0D + 1.0D;
         }
+        // 先同步加载目的地所在区块，避免落地瞬间服务端同时生成大量区块而卡死
+        target.getChunk((int) Math.floor(x) >> 4, (int) Math.floor(z) >> 4);
         serverPlayer.teleportTo(target, x, y, z, serverPlayer.getYRot(), serverPlayer.getXRot());
         return InteractionResultHolder.success(stack);
     }

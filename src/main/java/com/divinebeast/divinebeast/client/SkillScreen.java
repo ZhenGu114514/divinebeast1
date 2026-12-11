@@ -97,15 +97,23 @@ public class SkillScreen extends Screen {
             String name = Component.translatable(family.nameKey).getString();
             gui.drawString(this.font, name, x + 36, rowY + 3,
                     maxed ? 0xFF9BE8A8 : 0xFFE0E0E0, false);
-            String level = maxed ? "MAX" : (unlocked > 0 ? ROMAN[Math.min(3, unlocked - 1)] : "-");
-            gui.drawString(this.font, level, x + 150, rowY + 3,
-                    maxed ? 0xFF9BE8A8 : 0xFFFFD770, false);
-            String costText = maxed ? "" : ("-" + cost);
+            // 等级小格：已解锁亮起，最多 4 格
+            int pips = indices.size();
+            for (int p = 0; p < pips; p++) {
+                int pipX = x + 150 + p * 5;
+                gui.fill(pipX, rowY + 5, pipX + 4, rowY + 9,
+                        p < unlocked ? 0xFF9BE8A8 : 0xFF444450);
+            }
+            String costText = maxed ? "MAX" : ("-" + cost);
             gui.drawString(this.font, costText,
                     x + PANEL_WIDTH - 8 - this.font.width(costText), rowY + 3,
                     maxed ? 0xFF7BC88A : affordable ? 0xFFFFD770 : 0xFF707070, false);
             if (hover) {
-                hoverText = Component.translatable(family.descKey);
+                hoverText = maxed
+                        ? Component.translatable(family.descKey)
+                        : Component.translatable(family.descKey).copy()
+                                .append(" · ").append(Component.translatable(
+                                        "skill.divinebeast.cost", cost));
             }
             rowY += 15;
         }

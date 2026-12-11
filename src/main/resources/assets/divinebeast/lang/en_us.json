@@ -788,5 +788,7 @@
   "skill.family.revive.name": "Revive",
   "skill.family.revive.desc": "Revive on death (5 min cooldown)",
   "skill.family.absorption.name": "Absorption",
-  "skill.family.absorption.desc": "Gain extra absorption shield"
+  "skill.family.absorption.desc": "Gain extra absorption shield",
+  "divinebeast.msg.rings_build": "The End Crystal shatters — building the 5 cylindrical rings...",
+  "divinebeast.msg.rings_ready": "Rings complete, remaking the arena!"
 }
