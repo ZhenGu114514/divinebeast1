@@ -316,33 +316,35 @@ public final class BossArena {
     private static final Map<ResourceKey<Level>, EndRingPrebuild> END_PREBUILDS = new HashMap<>();
     /** 被"传送到高空俯视"的玩家：这段时间内不掉落伤害（tick 计数） */
     private static final Map<java.util.UUID, Integer> NO_FALL_TICKS = new HashMap<>();
-    /** 末地圆环可用方块：末地中会出现的 / 与末地相关的方块 */
+    /** 末地圆环可用方块：末地石 / 紫珀 / 黑曜石 + 矿物块（不含植物，避免失去支撑后掉落） */
     private static final Block[] END_RING_PALETTE = {
             Blocks.END_STONE, Blocks.END_STONE_BRICKS, Blocks.PURPUR_BLOCK,
-            Blocks.PURPUR_PILLAR, Blocks.CHORUS_PLANT, Blocks.OBSIDIAN, Blocks.END_ROD
+            Blocks.PURPUR_PILLAR, Blocks.OBSIDIAN, Blocks.CRYING_OBSIDIAN,
+            Blocks.END_ROD, Blocks.SEA_LANTERN, Blocks.AMETHYST_BLOCK,
+            Blocks.DIAMOND_BLOCK, Blocks.EMERALD_BLOCK
     };
-    /** 主世界预建圆环：主世界能见到的绝大多数自然/结构方块（泥土树木花草 + 海底神殿等） */
+    /** 主世界预建圆环：地形 / 结构 + 矿物与矿物块（不含花草树叶，避免掉落物） */
     private static final Block[] SELF_RING_PALETTE = {
             Blocks.DIRT, Blocks.GRASS_BLOCK, Blocks.COARSE_DIRT, Blocks.PODZOL, Blocks.MYCELIUM,
             Blocks.SANDSTONE, Blocks.RED_SANDSTONE, Blocks.CLAY, Blocks.MOSS_BLOCK,
             Blocks.STONE, Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.GRANITE,
             Blocks.DIORITE, Blocks.ANDESITE, Blocks.DEEPSLATE,
             Blocks.OAK_LOG, Blocks.BIRCH_LOG, Blocks.SPRUCE_LOG,
-            Blocks.OAK_LEAVES, Blocks.BIRCH_LEAVES, Blocks.SPRUCE_LEAVES,
             Blocks.OAK_PLANKS, Blocks.BIRCH_PLANKS, Blocks.SPRUCE_PLANKS,
-            Blocks.POPPY, Blocks.DANDELION, Blocks.CORNFLOWER, Blocks.OXEYE_DAISY, Blocks.FERN,
-            // 海底神殿
+            // 矿物与矿物块
+            Blocks.COAL_ORE, Blocks.IRON_ORE, Blocks.COPPER_ORE, Blocks.GOLD_ORE,
+            Blocks.REDSTONE_ORE, Blocks.LAPIS_ORE, Blocks.DIAMOND_ORE, Blocks.EMERALD_ORE,
+            Blocks.COAL_BLOCK, Blocks.IRON_BLOCK, Blocks.COPPER_BLOCK, Blocks.GOLD_BLOCK,
+            Blocks.REDSTONE_BLOCK, Blocks.LAPIS_BLOCK, Blocks.DIAMOND_BLOCK, Blocks.EMERALD_BLOCK,
+            Blocks.RAW_IRON_BLOCK, Blocks.RAW_COPPER_BLOCK, Blocks.RAW_GOLD_BLOCK,
+            // 海底神殿 / 结构装饰
             Blocks.PRISMARINE, Blocks.PRISMARINE_BRICKS, Blocks.DARK_PRISMARINE, Blocks.SEA_LANTERN,
             Blocks.BRICKS, Blocks.BOOKSHELF, Blocks.HAY_BLOCK, Blocks.MELON, Blocks.PUMPKIN,
             Blocks.PACKED_ICE, Blocks.TERRACOTTA, Blocks.GLASS, Blocks.WHITE_WOOL
     };
-    /** 下界预建圆环：下界能见到的绝大多数方块（下界岩 / 灵魂 / 菌类 / 黑石 / 骨块…） */
+    /** 下界预建圆环：下界岩石 / 矿物与矿物块（不含植物类方块） */
     private static final Block[] BEAST_RING_PALETTE = {
             Blocks.NETHERRACK, Blocks.SOUL_SAND, Blocks.SOUL_SOIL,
-            Blocks.CRIMSON_NYLIUM, Blocks.WARPED_NYLIUM,
-            Blocks.CRIMSON_STEM, Blocks.WARPED_STEM,
-            Blocks.CRIMSON_PLANKS, Blocks.WARPED_PLANKS,
-            Blocks.NETHER_WART_BLOCK, Blocks.WARPED_WART_BLOCK,
             Blocks.GLOWSTONE, Blocks.SHROOMLIGHT, Blocks.MAGMA_BLOCK,
             Blocks.OBSIDIAN, Blocks.CRYING_OBSIDIAN,
             Blocks.BASALT, Blocks.SMOOTH_BASALT, Blocks.POLISHED_BASALT,
@@ -350,8 +352,10 @@ public final class BossArena {
             Blocks.GILDED_BLACKSTONE, Blocks.BONE_BLOCK,
             Blocks.NETHER_BRICKS, Blocks.CRACKED_NETHER_BRICKS, Blocks.CHISELED_NETHER_BRICKS,
             Blocks.RED_NETHER_BRICKS,
-            Blocks.QUARTZ_BLOCK, Blocks.QUARTZ_BRICKS, Blocks.NETHER_GOLD_ORE,
-            Blocks.ANCIENT_DEBRIS
+            // 矿物与矿物块
+            Blocks.NETHER_GOLD_ORE, Blocks.NETHER_QUARTZ_ORE, Blocks.ANCIENT_DEBRIS,
+            Blocks.QUARTZ_BLOCK, Blocks.QUARTZ_BRICKS, Blocks.QUARTZ_PILLAR, Blocks.SMOOTH_QUARTZ,
+            Blocks.GOLD_BLOCK, Blocks.RAW_GOLD_BLOCK
     };
 
     /** 各维度预建圆环使用的方块集合。 */
@@ -496,8 +500,8 @@ public final class BossArena {
         // 高空俯视的玩家：持续清空坠落距离，落地前不掉伤害
         tickNoFallProtection(level);
         BossArenaData data = BossArenaData.of(level);
-        // 场地内掉落物：每 10 秒清一次，只保留模组物品（含 boss 掉落）
-        if (level.getGameTime() % 200L == 0L) {
+        // 场地内掉落物：每 5 秒清一次（花卉/植物等失去支撑的掉落会被快速清掉）
+        if (level.getGameTime() % 100L == 0L) {
             clearArenaDrops(level, data);
         }
         // 每个 boss 只能存在一个（刷怪蛋召唤的除外）：多出来的立刻清除
