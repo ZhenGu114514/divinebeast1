@@ -7,8 +7,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -23,19 +24,17 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 /**
- * 第 2 批：情绪值 + 技能点 + 实/虚两系技能树（服务端权威）。
+ * 第 13 批：技能系统（99 技能：实线 44 / 虚线 44 / 共通 11）。
  *
- * <p>情绪值来源：受伤、命中、击杀；每累计 200 点情绪获得 1 技能点；
- * 右键食用虚粒 / 实粒及其上位物品也能直接获得技能点（见 SkillPointItem）。
- * 技能效果：属性加成（生命/护甲/攻击/击退抗性）、受伤回血、自动回血、闪避、
- * 吸血、情绪增益、死亡复生等。
+ * <p>技能点上限 {@link SkillTrees#MAX_POINTS}；达到上限后不再获得、物品也不再消耗。
+ * 每级技能消耗递增（1/3/5/7，共通 6），同家族按层级依次解锁。
+ * 效果为"固定值 + 百分比"汇总：生命/护甲/攻击/移速/幸运/击退抗性为属性加成，
+ * 闪避/吸血/回血/减伤/反伤/暴击/情绪相关为事件结算。
  */
 public final class SkillSystem {
 
     public static final float MAX_EMOTION = 1000.0F;
-    /** 每累计这么多情绪给 1 个技能点 */
     public static final float EMOTION_PER_POINT = 200.0F;
-    /** 死亡复生冷却（tick） */
     public static final long REVIVE_COOLDOWN_TICKS = 6000L;
 
     private static final String K_EMOTION = "divinebeast.emotion";
@@ -43,8 +42,8 @@ public final class SkillSystem {
     private static final String K_POINTS = "divinebeast.skill_points";
     private static final String K_REAL = "divinebeast.skill_real";
     private static final String K_VOID = "divinebeast.skill_void";
+    private static final String K_COMMON = "divinebeast.skill_common";
     private static final String K_REVIVE_CD = "divinebeast.revive_cd";
-    /** 『祂』的注视（时间机器无限跳跃时 1% 获得；死亡前永久） */
     private static final String K_GAZE = "divinebeast.gaze";
 
     private SkillSystem() {
@@ -68,20 +67,121 @@ public final class SkillSystem {
         return player.getPersistentData().getInt(K_POINTS);
     }
 
-    public static int mask(Player player, int tree) {
-        return player.getPersistentData().getInt(tree == SkillTrees.REAL ? K_REAL : K_VOID);
+    public static long mask(Player player, int tree) {
+        String key = switch (tree) {
+            case SkillTrees.REAL -> K_REAL;
+            case SkillTrees.VOID -> K_VOID;
+            default -> K_COMMON;
+        };
+        return player.getPersistentData().getLong(key);
     }
 
-    public static boolean has(Player player, int tree, int node) {
-        return (mask(player, tree) & (1 << node)) != 0;
+    private static void setMask(Player player, int tree, long value) {
+        player.getPersistentData().putLong(switch (tree) {
+            case SkillTrees.REAL -> K_REAL;
+            case SkillTrees.VOID -> K_VOID;
+            default -> K_COMMON;
+        }, value);
     }
 
-    /** 是否拥有『祂』的注视（永久，死亡后消失）。 */
+    public static long[] masks(Player player) {
+        return new long[]{mask(player, SkillTrees.REAL), mask(player, SkillTrees.VOID),
+                mask(player, SkillTrees.COMMON)};
+    }
+
+    public static boolean isUnlocked(Player player, int tree, int index) {
+        return (mask(player, tree) & (1L << index)) != 0L;
+    }
+
+    public static boolean canUnlock(Player player, int tree, int index) {
+        if (isUnlocked(player, tree, index) || pointsOf(player) < SkillTrees.node(tree, index).cost) {
+            return false;
+        }
+        int previous = SkillTrees.requiredPrevious(tree, index);
+        return previous < 0 || isUnlocked(player, tree, previous);
+    }
+
+    public static boolean isMaxed(Player player) {
+        return pointsOf(player) >= SkillTrees.MAX_POINTS;
+    }
+
+    /** 客户端请求解锁一个技能。 */
+    public static void tryUnlock(ServerPlayer player, int tree, int index) {
+        if (tree < 0 || tree > 2 || index < 0 || index >= SkillTrees.count(tree)) {
+            return;
+        }
+        if (isUnlocked(player, tree, index)) {
+            return;
+        }
+        int previous = SkillTrees.requiredPrevious(tree, index);
+        if (previous >= 0 && !isUnlocked(player, tree, previous)) {
+            player.displayClientMessage(Component.translatable("skill.divinebeast.need_previous")
+                    .withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        var node = SkillTrees.node(tree, index);
+        int points = pointsOf(player);
+        if (points < node.cost) {
+            player.displayClientMessage(Component.translatable("skill.divinebeast.no_point")
+                    .withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        player.getPersistentData().putInt(K_POINTS, points - node.cost);
+        setMask(player, tree, mask(player, tree) | (1L << index));
+        refreshAttributes(player);
+        player.displayClientMessage(Component.translatable("skill.divinebeast.unlocked",
+                Component.translatable(node.family.nameKey)).withStyle(ChatFormatting.GOLD), false);
+        sync(player);
+    }
+
+    public static void addSkillPoints(Player player, int points) {
+        if (player.level().isClientSide || points <= 0) {
+            return;
+        }
+        var data = player.getPersistentData();
+        int current = data.getInt(K_POINTS);
+        int next = Math.min(SkillTrees.MAX_POINTS, current + points);
+        if (next <= current) {
+            if (player instanceof ServerPlayer sp) {
+                sp.displayClientMessage(Component.translatable("skill.divinebeast.points_max")
+                        .withStyle(ChatFormatting.GRAY), true);
+            }
+            return;
+        }
+        data.putInt(K_POINTS, next);
+        if (player instanceof ServerPlayer sp) {
+            sp.displayClientMessage(Component.translatable("skill.divinebeast.point_item", next - current)
+                    .withStyle(ChatFormatting.AQUA), false);
+            sp.level().playSound(null, sp.getX(), sp.getY(), sp.getZ(),
+                    SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.5F, 1.6F);
+        }
+    }
+
+    public static void addEmotion(Player player, float amount) {
+        if (player.level().isClientSide || amount <= 0.0F) {
+            return;
+        }
+        var data = player.getPersistentData();
+        float gain = amount * (1.0F + (float) SkillTrees.totalPercent(masks(player),
+                SkillTrees.Family.EMOTION_GAIN));
+        float emotion = Math.min(MAX_EMOTION, data.getFloat(K_EMOTION) + gain);
+        data.putFloat(K_EMOTION, emotion);
+        float accum = data.getFloat(K_ACCUM) + gain;
+        int gained = 0;
+        while (accum >= EMOTION_PER_POINT) {
+            accum -= EMOTION_PER_POINT;
+            gained++;
+        }
+        data.putFloat(K_ACCUM, accum);
+        if (gained > 0 && player instanceof ServerPlayer sp) {
+            addSkillPoints(sp, gained);
+        }
+    }
+
     public static boolean hasGaze(Player player) {
         return player.getPersistentData().getBoolean(K_GAZE);
     }
 
-    /** 时间机器无限跳跃时的稀有奖励：『祂』的注视。 */
     public static void grantGaze(ServerPlayer player) {
         player.getPersistentData().putBoolean(K_GAZE, true);
         player.displayClientMessage(Component.translatable("divinebeast.gaze.gain")
@@ -90,94 +190,39 @@ public final class SkillSystem {
                 SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 1.0F, 0.5F);
     }
 
-    public static void addEmotion(Player player, float amount) {
-        if (player.level().isClientSide || amount <= 0.0F) {
-            return;
-        }
-        var data = player.getPersistentData();
-        float gain = amount;
-        if (has(player, SkillTrees.VOID, 5)) {
-            gain *= 1.5F;   // 情绪汲取：情绪获取 +50%
-        }
-        float emotion = Math.min(MAX_EMOTION, data.getFloat(K_EMOTION) + gain);
-        data.putFloat(K_EMOTION, emotion);
-        float accum = data.getFloat(K_ACCUM) + gain;
-        while (accum >= EMOTION_PER_POINT) {
-            accum -= EMOTION_PER_POINT;
-            data.putInt(K_POINTS, data.getInt(K_POINTS) + 1);
-            if (player instanceof ServerPlayer sp) {
-                sp.displayClientMessage(Component.translatable("skill.divinebeast.point_gain")
-                        .withStyle(ChatFormatting.LIGHT_PURPLE), false);
-                sp.level().playSound(null, sp.getX(), sp.getY(), sp.getZ(),
-                        SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.7F, 1.3F);
-            }
-        }
-        data.putFloat(K_ACCUM, accum);
-    }
-
-    public static void addSkillPoints(Player player, int points) {
-        if (player.level().isClientSide || points <= 0) {
-            return;
-        }
-        var data = player.getPersistentData();
-        data.putInt(K_POINTS, data.getInt(K_POINTS) + points);
-        if (player instanceof ServerPlayer sp) {
-            sp.displayClientMessage(Component.translatable("skill.divinebeast.point_item", points)
-                    .withStyle(ChatFormatting.AQUA), false);
-            sp.level().playSound(null, sp.getX(), sp.getY(), sp.getZ(),
-                    SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.5F, 1.6F);
-        }
-    }
-
-    /** 客户端请求加点。 */
-    public static void tryUnlock(ServerPlayer player, int tree, int node) {
-        if (tree != SkillTrees.REAL && tree != SkillTrees.VOID) {
-            return;
-        }
-        if (node < 0 || node >= SkillTrees.NODES) {
-            return;
-        }
-        var data = player.getPersistentData();
-        int current = mask(player, tree);
-        if ((current & (1 << node)) != 0) {
-            return;
-        }
-        int points = data.getInt(K_POINTS);
-        if (points <= 0) {
-            player.displayClientMessage(Component.translatable("skill.divinebeast.no_point")
-                    .withStyle(ChatFormatting.RED), true);
-            return;
-        }
-        data.putInt(K_POINTS, points - 1);
-        data.putInt(tree == SkillTrees.REAL ? K_REAL : K_VOID, current | (1 << node));
-        refreshAttributes(player);
-        player.displayClientMessage(Component.translatable("skill.divinebeast.unlocked",
-                Component.translatable(SkillTrees.NAME_KEYS[tree][node]))
-                .withStyle(ChatFormatting.GOLD), false);
-        sync(player);
-    }
-
-    /** 重新计算技能带来的属性加成（固定值 + 百分比，两者一起生效）。 */
+    // ------------------------------------------------------------------
+    // 属性汇总
+    // ------------------------------------------------------------------
     public static void refreshAttributes(Player player) {
-        int real = mask(player, SkillTrees.REAL);
-        int vo = mask(player, SkillTrees.VOID);
-        apply(player, Attributes.MAX_HEALTH, "real_hp",
-                (real & 1) != 0 ? 10.0D : 0.0D, (real & 1) != 0 ? 0.20D : 0.0D);
-        apply(player, Attributes.MAX_HEALTH, "void_hp",
-                (vo & 8) != 0 ? 10.0D : 0.0D, (vo & 8) != 0 ? 0.20D : 0.0D);
-        apply(player, Attributes.ARMOR, "real_armor",
-                (real & 2) != 0 ? 10.0D : 0.0D, (real & 2) != 0 ? 0.20D : 0.0D);
-        apply(player, Attributes.ATTACK_DAMAGE, "void_atk_a",
-                (vo & 1) != 0 ? 6.0D : 0.0D, (vo & 1) != 0 ? 0.15D : 0.0D);
-        apply(player, Attributes.ATTACK_DAMAGE, "void_atk_b",
-                (vo & 16) != 0 ? 10.0D : 0.0D, (vo & 16) != 0 ? 0.25D : 0.0D);
-        apply(player, Attributes.KNOCKBACK_RESISTANCE, "real_kb",
-                (real & 32) != 0 ? 0.5D : 0.0D, (real & 32) != 0 ? 0.30D : 0.0D);
+        long[] masks = masks(player);
+        apply(player, Attributes.MAX_HEALTH, "tree_hp",
+                SkillTrees.totalFlat(masks, SkillTrees.Family.MAX_HEALTH),
+                SkillTrees.totalPercent(masks, SkillTrees.Family.MAX_HEALTH));
+        apply(player, Attributes.ARMOR, "tree_armor",
+                SkillTrees.totalFlat(masks, SkillTrees.Family.ARMOR),
+                SkillTrees.totalPercent(masks, SkillTrees.Family.ARMOR));
+        apply(player, Attributes.ATTACK_DAMAGE, "tree_atk",
+                SkillTrees.totalFlat(masks, SkillTrees.Family.ATTACK),
+                SkillTrees.totalPercent(masks, SkillTrees.Family.ATTACK));
+        apply(player, Attributes.MOVEMENT_SPEED, "tree_speed",
+                0.0D, SkillTrees.totalPercent(masks, SkillTrees.Family.SPEED));
+        apply(player, Attributes.LUCK, "tree_luck",
+                SkillTrees.totalFlat(masks, SkillTrees.Family.LUCK), 0.0D);
+        apply(player, Attributes.KNOCKBACK_RESISTANCE, "tree_kb",
+                SkillTrees.totalFlat(masks, SkillTrees.Family.KNOCKBACK), 0.0D);
+        // 情绪加成
+        double ratio = Math.min(1.0D, emotionOf(player) / MAX_EMOTION);
+        apply(player, Attributes.ATTACK_DAMAGE, "emotion_atk", ratio * 12.0D, ratio * 0.25D);
+        apply(player, Attributes.ARMOR, "emotion_armor", ratio * 10.0D, ratio * 0.25D);
+        apply(player, Attributes.MAX_HEALTH, "emotion_hp", ratio * 10.0D, ratio * 0.20D);
+        // 『祂』的注视
+        double gaze = hasGaze(player) ? 0.15D : 0.0D;
+        apply(player, Attributes.ATTACK_DAMAGE, "gaze_atk", 0.0D, gaze);
+        apply(player, Attributes.MAX_HEALTH, "gaze_hp", 0.0D, gaze);
     }
 
-    /** 同时挂固定值（ADDITION）与百分比（MULTIPLY_TOTAL）两种修饰符。 */
-    private static void apply(Player player, Attribute attribute, String key,
-                              double flat, double percent) {
+    private static void apply(Player player, net.minecraft.world.entity.ai.attributes.Attribute attribute,
+                              String key, double flat, double percent) {
         AttributeInstance instance = player.getAttribute(attribute);
         if (instance == null) {
             return;
@@ -191,12 +236,14 @@ public final class SkillSystem {
             instance.removeModifier(percentId);
         }
         if (Math.abs(flat) > 1.0E-6D) {
-            instance.addPermanentModifier(new AttributeModifier(flatId, "divinebeast_skill_" + key + "_flat",
-                    flat, AttributeModifier.Operation.ADDITION));
+            instance.addPermanentModifier(new AttributeModifier(flatId,
+                    "divinebeast_skill_" + key + "_flat", flat,
+                    AttributeModifier.Operation.ADDITION));
         }
         if (Math.abs(percent) > 1.0E-6D) {
-            instance.addPermanentModifier(new AttributeModifier(percentId, "divinebeast_skill_" + key + "_pct",
-                    percent, AttributeModifier.Operation.MULTIPLY_TOTAL));
+            instance.addPermanentModifier(new AttributeModifier(percentId,
+                    "divinebeast_skill_" + key + "_pct", percent,
+                    AttributeModifier.Operation.MULTIPLY_TOTAL));
         }
     }
 
@@ -207,7 +254,9 @@ public final class SkillSystem {
     public static void sync(ServerPlayer player) {
         Networking.sendToPlayer(player, new SkillSyncMessage(
                 Math.round(emotionOf(player)), Math.round(MAX_EMOTION),
-                pointsOf(player), mask(player, SkillTrees.REAL), mask(player, SkillTrees.VOID),
+                pointsOf(player), SkillTrees.MAX_POINTS,
+                mask(player, SkillTrees.REAL), mask(player, SkillTrees.VOID),
+                mask(player, SkillTrees.COMMON),
                 player.getPersistentData().getInt("divinebeast.time_jumps"),
                 com.divinebeast.divinebeast.world.TimeMachineSystem.unlimited(player) ? 1 : 0,
                 com.divinebeast.divinebeast.world.EraSystem.era(player)));
@@ -227,100 +276,98 @@ public final class SkillSystem {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) {
             return;
         }
-        int tick = player.tickCount;
-        if (tick % 10 == 0) {
-            sync(player);
+        if (player.tickCount % 20 == 0) {
+            refreshAttributes(player);
         }
-        if (tick % 20 == 0) {
-            // 情绪越高，自身数值越高（固定值 + 百分比一起增加）
-            float emotion = emotionOf(player);
-            double ratio = Math.min(1.0D, emotion / MAX_EMOTION);
-            apply(player, Attributes.ATTACK_DAMAGE, "emotion_atk",
-                    ratio * 12.0D, ratio * 0.25D);
-            apply(player, Attributes.ARMOR, "emotion_armor",
-                    ratio * 10.0D, ratio * 0.25D);
-            apply(player, Attributes.MAX_HEALTH, "emotion_hp",
-                    ratio * 10.0D, ratio * 0.20D);
-            // 『祂』的注视：攻击与生命上限各 +15%
-            double gaze = hasGaze(player) ? 0.15D : 0.0D;
-            apply(player, Attributes.ATTACK_DAMAGE, "gaze_atk", 0.0D, gaze);
-            apply(player, Attributes.MAX_HEALTH, "gaze_hp", 0.0D, gaze);
-        }
-        if (tick % 40 == 0) {
-            // 情绪缓慢衰减
+        if (player.tickCount % 40 == 0) {
             float emotion = emotionOf(player);
             if (emotion > 0.0F) {
                 player.getPersistentData().putFloat(K_EMOTION, Math.max(0.0F, emotion - 1.0F));
             }
-            // 自动回血（实界节点 3）
-            if (has(player, SkillTrees.REAL, 3) && player.getHealth() < player.getMaxHealth()) {
-                player.heal(2.0F);
+            double regen = SkillTrees.totalFlat(masks(player), SkillTrees.Family.REGEN);
+            if (regen > 0.0D && player.getHealth() < player.getMaxHealth()) {
+                player.heal((float) regen);
+            }
+            int jump = (int) SkillTrees.totalFlat(masks(player), SkillTrees.Family.JUMP);
+            if (jump > 0) {
+                player.addEffect(new MobEffectInstance(MobEffects.JUMP, 60,
+                        Math.max(0, jump - 1), false, false, false));
             }
         }
     }
 
     private static void onHurt(LivingHurtEvent event) {
-        // 玩家作为攻击者：情绪、吸血、虚界情绪增伤
+        long[] masks = null;
         if (event.getSource().getEntity() instanceof ServerPlayer attacker) {
+            masks = masks(attacker);
             addEmotion(attacker, 1.0F);
-            if (has(attacker, SkillTrees.VOID, 2)) {
-                attacker.heal(event.getAmount() * 0.30F);
+            // 技能吸血
+            double lifesteal = SkillTrees.totalPercent(masks, SkillTrees.Family.LIFESTEAL);
+            if (lifesteal > 0.0D) {
+                attacker.heal((float) (event.getAmount() * lifesteal));
             }
-            if (has(attacker, SkillTrees.VOID, 1)) {
-                float bonus = emotionOf(attacker) / MAX_EMOTION * 1.5F;
-                event.setAmount(event.getAmount() * (1.0F + bonus));
+            // 暴击
+            double crit = SkillTrees.totalPercent(masks, SkillTrees.Family.CRIT);
+            if (crit > 0.0D && attacker.getRandom().nextDouble() < crit) {
+                event.setAmount(event.getAmount() * 2.0F);
+                if (attacker.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                    sl.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT,
+                            event.getEntity().getX(), event.getEntity().getY() + 1.0D,
+                            event.getEntity().getZ(), 8, 0.3D, 0.3D, 0.3D, 0.1D);
+                }
             }
-            if (has(attacker, SkillTrees.VOID, 7) && emotionOf(attacker) >= MAX_EMOTION * 0.5F) {
-                event.setAmount(event.getAmount() * 1.5F);   // 情绪爆发
+            // 情绪攻击加成
+            double emotionAttack = SkillTrees.totalPercent(masks, SkillTrees.Family.EMOTION_ATTACK);
+            if (emotionAttack > 0.0D) {
+                double ratio = emotionOf(attacker) / MAX_EMOTION;
+                event.setAmount(event.getAmount() * (1.0F + (float) (emotionAttack * ratio * 2.0D)));
             }
         }
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
+        long[] own = masks(player);
         addEmotion(player, 3.0F);
-        // 闪避：实界节点 4（25%）/ 虚界节点 6（20%）
-        double dodge = 0.0D;
-        if (has(player, SkillTrees.REAL, 4)) {
-            dodge += 0.25D;
-        }
-        if (has(player, SkillTrees.VOID, 6)) {
-            dodge += 0.20D;
-        }
+        // 闪避
+        double dodge = SkillTrees.totalFlat(own, SkillTrees.Family.DODGE);
         if (dodge > 0.0D && player.getRandom().nextDouble() < dodge) {
             event.setCanceled(true);
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 0.6F, 1.8F);
-            if (player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-                serverLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,
+            if (player.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                sl.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,
                         player.getX(), player.getY() + 1.0D, player.getZ(), 10,
                         0.3D, 0.3D, 0.3D, 0.02D);
             }
             return;
         }
-        // 受伤回血：实界节点 2（4 点）与节点 6（再 +8）
-        float heal = 0.0F;
-        if (has(player, SkillTrees.REAL, 2)) {
-            heal += 4.0F;
+        // 减伤
+        double reduction = SkillTrees.totalPercent(own, SkillTrees.Family.DAMAGE_REDUCTION);
+        if (reduction > 0.0D) {
+            event.setAmount(event.getAmount() * (1.0F - (float) Math.min(0.8D, reduction)));
         }
-        if (has(player, SkillTrees.REAL, 6)) {
-            heal += 8.0F;
+        // 受伤回血
+        double heal = SkillTrees.totalFlat(own, SkillTrees.Family.HEAL_ON_HURT);
+        if (heal > 0.0D) {
+            player.heal((float) heal);
         }
-        if (heal > 0.0F) {
-            player.heal(heal);
+        // 反伤
+        double thorns = SkillTrees.totalFlat(own, SkillTrees.Family.THORNS);
+        if (thorns > 0.0D && event.getSource().getEntity() instanceof LivingEntity attacker) {
+            attacker.hurt(player.damageSources().thorns(player), (float) thorns);
         }
     }
 
     private static void onDeath(LivingDeathEvent event) {
-        // 击杀者情绪
         if (event.getSource().getEntity() instanceof ServerPlayer killer) {
             addEmotion(killer, 12.0F);
         }
         if (!(event.getEntity() instanceof ServerPlayer player) || player.level().isClientSide) {
             return;
         }
-        // 死亡复生：实界线节点 7
-        boolean reviveNode = has(player, SkillTrees.REAL, 7);
-        if (!reviveNode) {
+        boolean revive = (mask(player, SkillTrees.COMMON)
+                & (1L << (SkillTrees.COMMON_NODES - 1))) != 0L;
+        if (!revive) {
             return;
         }
         long now = player.level().getGameTime();

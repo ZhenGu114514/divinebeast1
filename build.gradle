@@ -8,7 +8,7 @@ plugins {
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 
-version = '1.9.9'
+version = '1.9.11'
 group = 'com.divinebeast'
 archivesBaseName = 'divinebeast'
 
@@ -87,6 +87,70 @@ tasks.register('generateBatch1Assets') {
         def color = { int rgb -> new java.awt.Color(rgb) }
         def savePng = { java.awt.image.BufferedImage img, File dir, String name ->
             javax.imageio.ImageIO.write(img, 'png', new File(dir, name + '.png'))
+        }
+
+        // ==============================================================
+        // 贴图精细化：自动描边 + 顶光/底影 + 左侧高光 + 确定性闪光点，
+        // 让所有程序绘制的 16×16 物品图标与方块贴图都具备像素画质感。
+        // ==============================================================
+        def refine = { java.awt.image.BufferedImage img ->
+            int w = img.getWidth()
+            int h = img.getHeight()
+            int[] pixels = img.getRGB(0, 0, w, h, null, 0, w)
+            int[] out = new int[w * h]
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    int idx = y * w + x
+                    int argb = pixels[idx]
+                    int alpha = (argb >>> 24) & 0xFF
+                    boolean leftClear = x == 0 || ((pixels[idx - 1] >>> 24) & 0xFF) == 0
+                    boolean rightClear = x == w - 1 || ((pixels[idx + 1] >>> 24) & 0xFF) == 0
+                    boolean topClear = y == 0 || ((pixels[idx - w] >>> 24) & 0xFF) == 0
+                    boolean bottomClear = y == h - 1 || ((pixels[idx + w] >>> 24) & 0xFF) == 0
+                    if (alpha == 0) {
+                        // 透明像素紧邻不透明像素 → 深色描边
+                        if (leftClear && rightClear && topClear && bottomClear) {
+                            continue
+                        }
+                        boolean near = (x > 0 && ((pixels[idx - 1] >>> 24) & 0xFF) > 0)
+                                || (x < w - 1 && ((pixels[idx + 1] >>> 24) & 0xFF) > 0)
+                                || (y > 0 && ((pixels[idx - w] >>> 24) & 0xFF) > 0)
+                                || (y < h - 1 && ((pixels[idx + w] >>> 24) & 0xFF) > 0)
+                        if (near) {
+                            out[idx] = 0xFF101018
+                        }
+                        continue
+                    }
+                    int r = (argb >> 16) & 0xFF
+                    int g = (argb >> 8) & 0xFF
+                    int b = argb & 0xFF
+                    if (topClear) {
+                        r = Math.min(255, (int) (r * 0.55D + 255 * 0.45D))
+                        g = Math.min(255, (int) (g * 0.55D + 255 * 0.45D))
+                        b = Math.min(255, (int) (b * 0.55D + 255 * 0.45D))
+                    } else if (bottomClear) {
+                        r = (int) (r * 0.55D)
+                        g = (int) (g * 0.55D)
+                        b = (int) (b * 0.55D)
+                    } else if (leftClear) {
+                        r = Math.min(255, (int) (r * 0.80D + 255 * 0.20D))
+                        g = Math.min(255, (int) (g * 0.80D + 255 * 0.20D))
+                        b = Math.min(255, (int) (b * 0.80D + 255 * 0.20D))
+                    } else if (rightClear) {
+                        r = (int) (r * 0.82D)
+                        g = (int) (g * 0.82D)
+                        b = (int) (b * 0.82D)
+                    }
+                    long hash = (x * 73856093L) ^ (y * 19349663L) ^ (long) (r * 256 + g * 63 + b)
+                    if (Math.floorMod(hash, 37L) == 0L) {
+                        r = Math.min(255, r + 90)
+                        g = Math.min(255, g + 90)
+                        b = Math.min(255, b + 90)
+                    }
+                    out[idx] = (0xFF << 24) | (r << 16) | (g << 8) | b
+                }
+            }
+            img.setRGB(0, 0, w, h, out, 0, w)
         }
 
         def drawItem = { java.awt.Graphics2D g, int base, int hi, String shape ->
@@ -235,6 +299,7 @@ tasks.register('generateBatch1Assets') {
                     java.awt.RenderingHints.VALUE_ANTIALIAS_OFF)
             drawItem(g, (int) spec[1], (int) spec[2], (String) spec[3])
             g.dispose()
+            refine(img)
             savePng(img, itemDir, name)
             def model = [parent: 'minecraft:item/generated',
                          textures: [layer0: "divinebeast:item/" + name]]
@@ -267,6 +332,7 @@ tasks.register('generateBatch1Assets') {
             g.setColor(color(0xFFFFFF))
             g.fillRect(8, 8, 2, 2)
             g.dispose()
+            refine(img)
             savePng(img, effectDir, (String) spec[0])
         }
 
@@ -304,6 +370,7 @@ tasks.register('generateBatch1Assets') {
                 g.drawRect(3, 3, 9, 9)
             }
             g.dispose()
+            refine(img)
             savePng(img, blockTexDir, name)
             new File(blockModelDir, name + '.json').text = groovy.json.JsonOutput.toJson(
                     [parent: 'minecraft:block/cube_all',

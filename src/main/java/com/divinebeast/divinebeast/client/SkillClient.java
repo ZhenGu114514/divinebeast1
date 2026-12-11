@@ -1,5 +1,6 @@
 package com.divinebeast.divinebeast.client;
 
+import com.divinebeast.divinebeast.skill.SkillTrees;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -11,10 +12,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import org.lwjgl.glfw.GLFW;
 
-/**
- * 第 2 批客户端：情绪 HUD（左下角）+ K 键打开技能树界面。
- * 状态由服务端通过 {@code SkillSyncMessage} 每 10 tick 同步。
- */
+/** 第 13 批客户端：情绪/技能 HUD + K 键打开 99 技能界面。 */
 public final class SkillClient {
 
     private static final KeyMapping OPEN_SKILLS = new KeyMapping(
@@ -23,8 +21,10 @@ public final class SkillClient {
     private static int emotion;
     private static int maxEmotion = 1000;
     private static int points;
-    private static int realMask;
-    private static int voidMask;
+    private static int maxPoints = SkillTrees.MAX_POINTS;
+    private static long realMask;
+    private static long voidMask;
+    private static long commonMask;
     private static int jumps;
     private static boolean unlimited;
     private static int era;
@@ -32,16 +32,27 @@ public final class SkillClient {
     private SkillClient() {
     }
 
-    public static void accept(int newEmotion, int newMax, int newPoints, int newReal, int newVoid,
+    public static void accept(int newEmotion, int newMaxEmotion, int newPoints, int newMaxPoints,
+                              long newReal, long newVoid, long newCommon,
                               int newJumps, boolean newUnlimited, int newEra) {
         emotion = newEmotion;
-        maxEmotion = Math.max(1, newMax);
+        maxEmotion = Math.max(1, newMaxEmotion);
         points = newPoints;
+        maxPoints = Math.max(1, newMaxPoints);
         realMask = newReal;
         voidMask = newVoid;
+        commonMask = newCommon;
         jumps = newJumps;
         unlimited = newUnlimited;
         era = newEra;
+    }
+
+    public static int points() {
+        return points;
+    }
+
+    public static int maxPoints() {
+        return maxPoints;
     }
 
     public static int jumps() {
@@ -56,12 +67,12 @@ public final class SkillClient {
         return era;
     }
 
-    public static int points() {
-        return points;
-    }
-
-    public static int mask(int tree) {
-        return tree == 0 ? realMask : voidMask;
+    public static long mask(int tree) {
+        return switch (tree) {
+            case SkillTrees.VOID -> voidMask;
+            case SkillTrees.COMMON -> commonMask;
+            default -> realMask;
+        };
     }
 
     public static void init(IEventBus modBus) {
@@ -92,7 +103,6 @@ public final class SkillClient {
             return;
         }
         GuiGraphics gui = event.getGuiGraphics();
-        int width = minecraft.getWindow().getGuiScaledWidth();
         int height = minecraft.getWindow().getGuiScaledHeight();
         int x = 10;
         int y = height - 46;
@@ -108,18 +118,18 @@ public final class SkillClient {
                         Component.translatable("divinebeast.era." + era)),
                 x, y - 24, 0xFFD770, false);
         gui.drawString(minecraft.font,
-                Component.translatable("skill.divinebeast.hud_points", points),
+                Component.translatable("skill.divinebeast.hud_points", points, maxPoints),
                 x, y + 10, 0xFFFF77, false);
         double ratio = emotion / (double) maxEmotion;
-        String attack = String.format(java.util.Locale.ROOT, "%.1f (+%.0f%%)",
-                ratio * 12.0D, ratio * 25.0D);
-        String armor = String.format(java.util.Locale.ROOT, "%.1f (+%.0f%%)",
-                ratio * 10.0D, ratio * 25.0D);
         gui.drawString(minecraft.font,
-                Component.translatable("skill.divinebeast.hud_bonus", attack, armor),
-                x, y + 34, 0xFFB070, false);
+                Component.translatable("skill.divinebeast.hud_bonus",
+                        String.format(java.util.Locale.ROOT, "%.1f (+%.0f%%)",
+                                ratio * 12.0D, ratio * 25.0D),
+                        String.format(java.util.Locale.ROOT, "%.1f (+%.0f%%)",
+                                ratio * 10.0D, ratio * 25.0D)),
+                x, y + 22, 0xFFB070, false);
         gui.drawString(minecraft.font,
                 Component.translatable("skill.divinebeast.hud_hint"),
-                x, y + 22, 0xFFAAAAAA, false);
+                x, y + 34, 0xFFAAAAAA, false);
     }
 }

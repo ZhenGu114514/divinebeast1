@@ -109,10 +109,7 @@ public final class TimeMachineSystem {
         }
         used++;
         player.getPersistentData().putInt(K_JUMPS, used);
-        double x = player.getX() + (player.getRandom().nextDouble() - 0.5D) * 6000.0D;
-        double z = player.getZ() + (player.getRandom().nextDouble() - 0.5D) * 6000.0D;
-        int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, (int) x, (int) z) + 1;
-        player.teleportTo(level, x, y, z, player.getYRot(), player.getXRot());
+        // 时间跳跃不再传送玩家：只推进次数、给予短暂增益与触发反噬/注视
         player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 200, 1));
         player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 600, 1));
         player.displayClientMessage(Component.translatable("divinebeast.time.jump", used, MAX_JUMPS)
