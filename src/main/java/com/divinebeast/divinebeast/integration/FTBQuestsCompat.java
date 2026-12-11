@@ -132,7 +132,7 @@ public final class FTBQuestsCompat {
             String currentId = null;
             String currentX = null;
             java.util.regex.Pattern idPattern =
-                    java.util.regex.Pattern.compile("id: \"([0-9A-F]{16})\"");
+                    java.util.regex.Pattern.compile("^\\t\\t\\tid: \"([0-9A-F]{16})\"");
             java.util.regex.Pattern xPattern =
                     java.util.regex.Pattern.compile("x: (-?[0-9.]+)d");
             java.util.regex.Pattern yPattern =
