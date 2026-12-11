@@ -42,8 +42,8 @@ public final class FTBQuestsCompat {
 
     private static final Logger LOGGER = LogManager.getLogger();
 
-    /** 内置章节资源（jar 内路径，含前导 /） */
-    private static final String RESOURCE_PATH = "/assets/divinebeast/ftbquests/divinebeast_guide.snbt";
+    /** 内置章节资源（jar 内路径，含前导 /）：第 15 批改为构建时重排的网状版本 */
+    private static final String RESOURCE_PATH = "/assets/divinebeast/ftbquests/divinebeast_guide_v2.snbt";
     /** 写入 FTB 任务书的目标文件名 */
     private static final String CHAPTER_FILENAME = "divinebeast_guide.snbt";
     /**
@@ -83,10 +83,20 @@ public final class FTBQuestsCompat {
             int questCount = countQuestEntries(builtin);
 
             if (Files.exists(target)) {
+                String currentFingerprint = fingerprint(Files.readAllBytes(target));
                 if (newFingerprint.equals(lastFingerprint)) {
                     // 内置内容与上次注入的一致 → 不覆盖，保留游戏内的编辑
                     LOGGER.info("[{}] 任务书章节已是最新（指纹 {}，含 {} 个任务条目），跳过。",
                             DivineBeastMod.MOD_ID, newFingerprint, questCount);
+                    dumpLayout(target);
+                    return;
+                }
+                if (!lastFingerprint.isEmpty() && !lastFingerprint.equals(currentFingerprint)) {
+                    // 玩家在游戏里用 FTB 编辑器手动改过排版 → 尊重玩家排版，不覆盖
+                    LOGGER.info("[{}] 检测到玩家在游戏内编辑过任务书（{} -> {}），"
+                                    + "保留当前排版、跳过内置章节写入。",
+                            DivineBeastMod.MOD_ID, lastFingerprint, currentFingerprint);
+                    dumpLayout(target);
                     return;
                 }
                 try {
@@ -109,6 +119,46 @@ public final class FTBQuestsCompat {
                     DivineBeastMod.MOD_ID, target, newFingerprint, questCount);
         } catch (IOException ex) {
             LOGGER.warn("[{}] 注入 FTB Quests 章节失败", DivineBeastMod.MOD_ID, ex);
+        }
+    }
+
+    /**
+     * 把当前 config 里章节的"任务 id → x / y"打印到日志。
+     * 用途：玩家在游戏内用 FTB 编辑器手动排好版后，把这几行日志发回来，
+     * 就能把该排版固化进模组的内置章节（下次更新不再丢失）。
+     */
+    private static void dumpLayout(Path target) {
+        try {
+            String currentId = null;
+            String currentX = null;
+            java.util.regex.Pattern idPattern =
+                    java.util.regex.Pattern.compile("id: \"([0-9A-F]{16})\"");
+            java.util.regex.Pattern xPattern =
+                    java.util.regex.Pattern.compile("x: (-?[0-9.]+)d");
+            java.util.regex.Pattern yPattern =
+                    java.util.regex.Pattern.compile("y: (-?[0-9.]+)d");
+            for (String line : Files.readAllLines(target, java.nio.charset.StandardCharsets.UTF_8)) {
+                java.util.regex.Matcher idMatcher = idPattern.matcher(line);
+                if (idMatcher.find()) {
+                    currentId = idMatcher.group(1);
+                    currentX = null;
+                    continue;
+                }
+                java.util.regex.Matcher xMatcher = xPattern.matcher(line);
+                if (xMatcher.find() && currentId != null) {
+                    currentX = xMatcher.group(1);
+                    continue;
+                }
+                java.util.regex.Matcher yMatcher = yPattern.matcher(line);
+                if (yMatcher.find() && currentId != null && currentX != null) {
+                    LOGGER.info("[{}] 布局 {} x={} y={}",
+                            DivineBeastMod.MOD_ID, currentId, currentX, yMatcher.group(1));
+                    currentId = null;
+                    currentX = null;
+                }
+            }
+        } catch (IOException ex) {
+            LOGGER.warn("[{}] 读取任务书排版失败", DivineBeastMod.MOD_ID, ex);
         }
     }
 

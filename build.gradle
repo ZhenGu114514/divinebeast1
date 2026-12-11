@@ -8,7 +8,7 @@ plugins {
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 
-version = '1.9.14'
+version = '1.9.17'
 group = 'com.divinebeast'
 archivesBaseName = 'divinebeast'
 
@@ -509,6 +509,113 @@ tasks.register('generateBatch1Assets') {
             }
             new File(advDir, name + '.json').text = groovy.json.JsonOutput.toJson(advancement)
         }
+
+        // ---- 第 15 批：任务书「网状」重排 ----
+        // 保留原章节里每个任务的文案 / 任务 / 奖励（不重写内容），只按手绘布局重写坐标与依赖。
+        def questSource = new File(projectDir,
+                'src/main/resources/assets/divinebeast/ftbquests/divinebeast_guide.snbt')
+        def questOut = new File(batch1GeneratedDir,
+                'assets/divinebeast/ftbquests/divinebeast_guide_v2.snbt')
+        questOut.parentFile.mkdirs()
+        def be = '1D1CEA57E000'
+        def layout = [
+                '0100': [0.0d, 8.0d, ''],
+                '1900': [0.0d, 2.0d, be + '1800'],
+                '1800': [0.0d, -4.0d, be + '1700'],
+                '1700': [0.0d, -10.0d, be + '1600'],
+                '1600': [0.0d, -16.0d, be + '1500'],
+                '1500': [0.0d, -22.0d, be + '1400'],
+                '1400': [0.0d, -28.0d, be + '1100, ' + be + '1200, ' + be + '1300'],
+                '1100': [-12.0d, -34.0d, be + '1000'],
+                '1200': [0.0d, -34.0d, be + '1000'],
+                '1300': [12.0d, -34.0d, be + '1000'],
+                '1000': [0.0d, -40.0d, be + '0200, ' + be + '0300'],
+                '0200': [-22.0d, -34.0d, be + '0100'],
+                '0400': [-36.0d, -40.0d, be + '0200'],
+                '0500': [-30.0d, -42.0d, be + '0200'],
+                '0600': [-24.0d, -44.0d, be + '0200'],
+                '0700': [-18.0d, -42.0d, be + '0200'],
+                '0800': [-12.0d, -38.0d, be + '0200'],
+                '0300': [22.0d, -34.0d, be + '0100'],
+                '0900': [36.0d, -40.0d, be + '0300'],
+                '0A00': [30.0d, -42.0d, be + '0300'],
+                '0B00': [24.0d, -44.0d, be + '0300'],
+                '0C00': [18.0d, -42.0d, be + '0300'],
+                '0D00': [12.0d, -38.0d, be + '0300'],
+                '0E00': [30.0d, -32.0d, be + '0300'],
+                '0F00': [36.0d, -30.0d, be + '0300'],
+                '2500': [-24.0d, 2.0d, be + '0100'],
+                '2200': [-24.0d, 8.0d, be + '0100'],
+                '2300': [-24.0d, 14.0d, be + '2200'],
+                '2400': [-24.0d, 20.0d, be + '2300'],
+                '2000': [-10.0d, 8.0d, be + '0100'],
+                '2600': [10.0d, 8.0d, be + '0100'],
+                '2100': [-10.0d, 14.0d, be + '2000'],
+                '3000': [0.0d, 16.0d, be + '0100'],
+                '3100': [-18.0d, 22.0d, be + '3000'],
+                '3200': [-18.0d, 28.0d, be + '3100'],
+                '3300': [-18.0d, 34.0d, be + '3200'],
+                '3400': [-10.0d, 22.0d, be + '3000'],
+                '3500': [-4.0d, 22.0d, be + '3000'],
+                '3600': [-4.0d, 28.0d, be + '3500'],
+                '3700': [-4.0d, 34.0d, be + '3600'],
+                '3800': [-4.0d, 40.0d, be + '3700'],
+                '3900': [-4.0d, 46.0d, be + '3800'],
+                '3A00': [4.0d, 22.0d, be + '3000'],
+                '3B00': [10.0d, 22.0d, be + '3000'],
+                '3C00': [10.0d, 28.0d, be + '3B00'],
+                '3D00': [16.0d, 22.0d, be + '3000'],
+                '3E00': [16.0d, 28.0d, be + '3D00'],
+                '3F00': [22.0d, 28.0d, be + '3E00'],
+                '4000': [28.0d, 28.0d, be + '3F00']
+        ]
+        def srcLines = questSource.readLines()
+        def quotedDeps = { String raw ->
+            if (raw == null || raw.trim() == '') {
+                return ''
+            }
+            raw.split(',').collect { '"' + it.trim() + '"' }.join(', ')
+        }
+        def outLines = []
+        def questStartLine = [:]
+        def hasDepsLine = [:]
+        def current = null
+        def blockStart = -1
+        srcLines.each { raw ->
+            def line = raw
+            if (line == '\t\t,{' || line == '\t\t{') {
+                blockStart = outLines.size()
+            }
+            def idMatcher = line =~ /^\t\t\tid: "([0-9A-F]{16})"$/
+            if (idMatcher.matches()) {
+                current = idMatcher[0][1].substring(12)
+                questStartLine[current] = blockStart
+                hasDepsLine[current] = false
+            }
+            def spec = current == null ? null : layout[current]
+            if (spec != null) {
+                if (line =~ /^\t\t\tx: .*$/) {
+                    line = '\t\t\tx: ' + spec[0] + 'd'
+                } else if (line =~ /^\t\t\ty: .*$/) {
+                    line = '\t\t\ty: ' + spec[1] + 'd'
+                } else if (line =~ /^\t\t\tdependencies: .*$/) {
+                    hasDepsLine[current] = true
+                    line = '\t\t\tdependencies: [' + quotedDeps(spec[2]) + ']'
+                }
+            }
+            outLines.add(line)
+        }
+        def inserts = []
+        layout.each { key, spec ->
+            if (spec[2] != '' && hasDepsLine[key] != true && questStartLine.containsKey(key)) {
+                inserts.add([questStartLine[key] + 1,
+                             '\t\t\tdependencies: [' + quotedDeps(spec[2]) + ']'])
+            }
+        }
+        inserts.sort { a, b -> b[0] <=> a[0] }
+        inserts.each { entry -> outLines.add(entry[0], entry[1]) }
+        questOut.text = outLines.join('\n') + '\n'
+        println '[divinebeast] 任务书网状重排：' + layout.size() + ' 个节点，补写 ' + inserts.size() + ' 条依赖'
 
         // 配方：全部无序合成
         def shapeless = { List ingredients, String result ->
