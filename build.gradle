@@ -8,7 +8,7 @@ plugins {
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 
-version = '1.9.8'
+version = '1.9.9'
 group = 'com.divinebeast'
 archivesBaseName = 'divinebeast'
 
@@ -312,6 +312,41 @@ tasks.register('generateBatch1Assets') {
                     [variants: ['': [model: "divinebeast:block/" + name]]])
             new File(modelDir, name + '.json').text = groovy.json.JsonOutput.toJson(
                     [parent: "divinebeast:block/" + name])
+        }
+
+        // ---- 第 12 批：BOSS 专属皮肤（64×64 玩家皮肤布局，构建时绘制，不复用原版贴图）----
+        def entityTexDir = new File(batch1GeneratedDir, 'assets/divinebeast/textures/entity')
+        entityTexDir.mkdirs()
+        def skins = [
+                ['self_boss', 0x7A8B6A, 0x3A5A2A, 0xD8FFB0],
+                ['beast_boss', 0x8A3A2A, 0x4A1A0A, 0xFFB000],
+                ['he_boss', 0xE8E8F0, 0xB0B0C8, 0x88FFFF],
+                ['pillar_god', 0x5A3A7A, 0x2A1A4A, 0xD0A0FF],
+                ['mirror_boss', 0x2A2A3A, 0x101018, 0x9B7BFF],
+                ['black_hole_boss', 0x101018, 0x3A1030, 0xB060FF],
+                ['transcender_boss', 0xB8C8D8, 0x6A7A8A, 0x88FFFF],
+                ['supreme_boss', 0xE0C060, 0x8A6A20, 0xFFF7D0]
+        ]
+        skins.each { spec ->
+            def img = newImg(64)
+            def g = img.createGraphics()
+            int base = (int) spec[1]
+            int dark = (int) spec[2]
+            int accent = (int) spec[3]
+            g.setColor(color(base)); g.fillRect(0, 0, 64, 64)
+            g.setColor(color(dark))
+            g.fillRect(0, 16, 64, 16)
+            g.fillRect(0, 48, 64, 8)
+            // 头部正面位于 (8,8)-(15,15)
+            g.setColor(color(accent))
+            g.fillRect(9, 11, 2, 2)
+            g.fillRect(13, 11, 2, 2)
+            g.setColor(color(dark))
+            g.fillRect(10, 14, 4, 1)
+            // 胸口徽记
+            g.setColor(color(accent)); g.fillRect(24, 22, 4, 6)
+            g.dispose()
+            savePng(img, entityTexDir, (String) spec[0])
         }
 
         // ---- 第 6 批：遗迹战利品表 ----
