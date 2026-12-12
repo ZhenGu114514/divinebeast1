@@ -16,7 +16,7 @@ public class CreatorBossRenderer extends LivingEntityRenderer<CreatorBoss, Playe
 
     public CreatorBossRenderer(EntityRendererProvider.Context context) {
         super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 1.0F);
-        this.addLayer(new BossEyesLayer<>(this));
+        this.addLayer(new BossEyesLayer<CreatorBoss, PlayerModel<CreatorBoss>>(this));
     }
 
     @Override

@@ -5,6 +5,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -100,14 +101,14 @@ public final class ItemTooltipHandler {
             }
         }
         for (Map.Entry<Attribute, Double> entry : values.entrySet()) {
-            Component line = statLine(entry.getKey(), entry.getValue());
+            MutableComponent line = statLine(entry.getKey(), entry.getValue());
             if (line != null) {
                 tooltip.add(line.withStyle(ChatFormatting.BLUE));
             }
         }
     }
 
-    private static Component statLine(Attribute attribute, double value) {
+    private static MutableComponent statLine(Attribute attribute, double value) {
         if (value == 0.0D) {
             return null;
         }

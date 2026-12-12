@@ -94,7 +94,7 @@ public class TranscenderBoss extends Monster {
 
     /** 终局 BOSS 不会被摔死。 */
     @Override
-    protected boolean causeFallDamage(float fallDistance, float multiplier,
+    public boolean causeFallDamage(float fallDistance, float multiplier,
                                       net.minecraft.world.damagesource.DamageSource source) {
         return false;
     }

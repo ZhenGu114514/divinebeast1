@@ -16,7 +16,7 @@ public class SupremeBossRenderer extends LivingEntityRenderer<SupremeBoss, Playe
 
     public SupremeBossRenderer(EntityRendererProvider.Context context) {
         super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.8F);
-        this.addLayer(new BossEyesLayer<>(this));
+        this.addLayer(new BossEyesLayer<SupremeBoss, PlayerModel<SupremeBoss>>(this));
     }
 
     @Override

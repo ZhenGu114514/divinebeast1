@@ -16,7 +16,7 @@ public class BlackHoleBossRenderer extends LivingEntityRenderer<BlackHoleBoss, P
 
     public BlackHoleBossRenderer(EntityRendererProvider.Context context) {
         super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.7F);
-        this.addLayer(new BossEyesLayer<>(this));
+        this.addLayer(new BossEyesLayer<BlackHoleBoss, PlayerModel<BlackHoleBoss>>(this));
     }
 
     @Override

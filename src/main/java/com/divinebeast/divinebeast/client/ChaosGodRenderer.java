@@ -16,7 +16,7 @@ public class ChaosGodRenderer extends LivingEntityRenderer<ChaosGod, PlayerModel
 
     public ChaosGodRenderer(EntityRendererProvider.Context context) {
         super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.6F);
-        this.addLayer(new BossEyesLayer<>(this));
+        this.addLayer(new BossEyesLayer<ChaosGod, PlayerModel<ChaosGod>>(this));
     }
 
     @Override

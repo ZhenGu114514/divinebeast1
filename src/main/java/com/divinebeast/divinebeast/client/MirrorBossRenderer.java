@@ -16,7 +16,7 @@ public class MirrorBossRenderer extends LivingEntityRenderer<MirrorBoss, PlayerM
 
     public MirrorBossRenderer(EntityRendererProvider.Context context) {
         super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.6F);
-        this.addLayer(new BossEyesLayer<>(this));
+        this.addLayer(new BossEyesLayer<MirrorBoss, PlayerModel<MirrorBoss>>(this));
     }
 
     @Override

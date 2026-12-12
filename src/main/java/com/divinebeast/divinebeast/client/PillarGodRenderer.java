@@ -16,7 +16,7 @@ public class PillarGodRenderer extends LivingEntityRenderer<PillarGod, PlayerMod
 
     public PillarGodRenderer(EntityRendererProvider.Context context) {
         super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.7F);
-        this.addLayer(new BossEyesLayer<>(this));
+        this.addLayer(new BossEyesLayer<PillarGod, PlayerModel<PillarGod>>(this));
     }
 
     @Override

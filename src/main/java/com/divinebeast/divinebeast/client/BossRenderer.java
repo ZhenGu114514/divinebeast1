@@ -26,7 +26,7 @@ public class BossRenderer extends LivingEntityRenderer<DivineBoss, PlayerModel<D
 
     public BossRenderer(EntityRendererProvider.Context context) {
         super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.6F);
-        this.addLayer(new BossEyesLayer<>(this));
+        this.addLayer(new BossEyesLayer<DivineBoss, PlayerModel<DivineBoss>>(this));
     }
 
     @Override

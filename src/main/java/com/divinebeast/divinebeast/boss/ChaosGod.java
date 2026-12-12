@@ -70,7 +70,6 @@ public class ChaosGod extends Monster {
                 double speed = distance > 3.0D ? 0.42D : 0.10D;
                 this.setDeltaMovement(dir.x * speed, dir.y * speed, dir.z * speed);
             }
-            this.hurtMarked = false;
             if (--this.attackCooldown <= 0 && this.distanceTo(target) < 3.4D) {
                 this.attackCooldown = 20;
                 this.doHurtTarget(target);

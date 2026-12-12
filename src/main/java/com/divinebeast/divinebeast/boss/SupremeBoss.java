@@ -150,7 +150,7 @@ public class SupremeBoss extends Monster {
 
     /** 终局 BOSS 不会被摔死（曾出现召唤后从高空直接摔死、玩家看不到模型的问题）。 */
     @Override
-    protected boolean causeFallDamage(float fallDistance, float multiplier,
+    public boolean causeFallDamage(float fallDistance, float multiplier,
                                       net.minecraft.world.damagesource.DamageSource source) {
         return false;
     }

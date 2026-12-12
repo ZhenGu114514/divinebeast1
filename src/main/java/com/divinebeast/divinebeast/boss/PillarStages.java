@@ -226,7 +226,7 @@ public final class PillarStages {
 
     /** 在某个位置附近（半径 8 格内）随机位置生成一只 BOSS。 */
     private static void spawnNear(ServerLevel level, Vec3 pos, net.minecraft.world.entity.Mob mob) {
-        java.util.Random random = level.getRandom();
+        net.minecraft.util.RandomSource random = level.getRandom();
         double x = pos.x + (random.nextDouble() - 0.5D) * 16.0D;
         double z = pos.z + (random.nextDouble() - 0.5D) * 16.0D;
         double y = pos.y + random.nextDouble() * 2.0D;

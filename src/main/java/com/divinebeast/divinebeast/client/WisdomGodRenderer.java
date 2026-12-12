@@ -16,7 +16,7 @@ public class WisdomGodRenderer extends LivingEntityRenderer<WisdomGod, PlayerMod
 
     public WisdomGodRenderer(EntityRendererProvider.Context context) {
         super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.6F);
-        this.addLayer(new BossEyesLayer<>(this));
+        this.addLayer(new BossEyesLayer<WisdomGod, PlayerModel<WisdomGod>>(this));
     }
 
     @Override

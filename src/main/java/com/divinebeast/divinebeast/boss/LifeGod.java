@@ -32,9 +32,6 @@ public class LifeGod extends Monster {
             BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.PROGRESS);
 
     private int healCooldown = 40;
-    /** 友善状态：不主动攻击、不反击；给完图腾一段时间后离去。 */
-    private boolean friendly;
-
     public LifeGod(EntityType<? extends LifeGod> type, Level level) {
         super(type, level);
         this.setPersistenceRequired();

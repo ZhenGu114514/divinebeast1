@@ -16,7 +16,7 @@ public class LifeGodRenderer extends LivingEntityRenderer<LifeGod, PlayerModel<L
 
     public LifeGodRenderer(EntityRendererProvider.Context context) {
         super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.7F);
-        this.addLayer(new BossEyesLayer<>(this));
+        this.addLayer(new BossEyesLayer<LifeGod, PlayerModel<LifeGod>>(this));
     }
 
     @Override

@@ -16,7 +16,7 @@ public class TranscenderBossRenderer extends LivingEntityRenderer<TranscenderBos
 
     public TranscenderBossRenderer(EntityRendererProvider.Context context) {
         super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.7F);
-        this.addLayer(new BossEyesLayer<>(this));
+        this.addLayer(new BossEyesLayer<TranscenderBoss, PlayerModel<TranscenderBoss>>(this));
     }
 
     @Override
