@@ -67,6 +67,11 @@ public final class ItemTooltipHandler {
 
         // 1) 用途 / 效果说明（DivineBeastItem 已在 appendHoverText 里显示自己的 desc）
         if (!(stack.getItem() instanceof com.divinebeast.divinebeast.item.DivineBeastItem)) {
+            String loreKey = "item.divinebeast." + path + ".lore";
+            if (I18n.exists(loreKey)) {
+                tooltip.add(Component.translatable(loreKey)
+                        .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
+            }
             String descKey = "item.divinebeast." + path + ".desc";
             if (I18n.exists(descKey)) {
                 tooltip.add(Component.translatable(descKey).withStyle(ChatFormatting.GRAY));

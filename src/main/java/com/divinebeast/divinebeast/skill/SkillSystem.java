@@ -164,8 +164,9 @@ public final class SkillSystem {
             return;
         }
         var data = player.getPersistentData();
-        float gain = amount * (1.0F + (float) SkillTrees.totalPercent(masks(player),
-                SkillTrees.Family.EMOTION_GAIN));
+        double gainBonus = skillsSealed(player) ? 0.0D
+                : SkillTrees.totalPercent(masks(player), SkillTrees.Family.EMOTION_GAIN);
+        float gain = amount * (1.0F + (float) gainBonus);
         float before = data.getFloat(K_EMOTION);
         float emotion = Math.min(MAX_EMOTION, before + gain);
         float applied = emotion - before;
@@ -201,8 +202,14 @@ public final class SkillSystem {
     // ------------------------------------------------------------------
     // 属性汇总
     // ------------------------------------------------------------------
+    /** 救赎 / 本心 装备时：技能效果全部封印（标记由 Curios 侧的 AscensionEffects 写入，避免直接依赖 Curios）。 */
+    private static boolean skillsSealed(Player player) {
+        return player.getPersistentData().getBoolean("divinebeast.skills_sealed");
+    }
+
     public static void refreshAttributes(Player player) {
-        long[] masks = masks(player);
+        // 救赎 / 本心：技能树加成全部失效（情绪加成与『祂』注视不属于技能树，保留）
+        long[] masks = skillsSealed(player) ? new long[]{0L, 0L, 0L} : masks(player);
         apply(player, Attributes.MAX_HEALTH, "tree_hp",
                 SkillTrees.totalFlat(masks, SkillTrees.Family.MAX_HEALTH),
                 SkillTrees.totalPercent(masks, SkillTrees.Family.MAX_HEALTH));
@@ -299,16 +306,17 @@ public final class SkillSystem {
                 Networking.sendToPlayer(player,
                         new com.divinebeast.divinebeast.net.EmotionChangeMessage(-applied));
             }
-            double regen = SkillTrees.totalFlat(masks(player), SkillTrees.Family.REGEN);
+            long[] own = skillsSealed(player) ? new long[]{0L, 0L, 0L} : masks(player);
+            double regen = SkillTrees.totalFlat(own, SkillTrees.Family.REGEN);
             if (regen > 0.0D && player.getHealth() < player.getMaxHealth()) {
                 player.heal((float) regen);
             }
-            int jump = (int) SkillTrees.totalFlat(masks(player), SkillTrees.Family.JUMP);
+            int jump = (int) SkillTrees.totalFlat(own, SkillTrees.Family.JUMP);
             if (jump > 0) {
                 player.addEffect(new MobEffectInstance(MobEffects.JUMP, 60,
                         Math.max(0, jump - 1), false, false, false));
             }
-            int absorption = (int) SkillTrees.totalFlat(masks(player),
+            int absorption = (int) SkillTrees.totalFlat(own,
                     SkillTrees.Family.ABSORPTION);
             if (absorption > 0) {
                 player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 60,
@@ -320,7 +328,7 @@ public final class SkillSystem {
     private static void onHurt(LivingHurtEvent event) {
         long[] masks = null;
         if (event.getSource().getEntity() instanceof ServerPlayer attacker) {
-            masks = masks(attacker);
+            masks = skillsSealed(attacker) ? new long[]{0L, 0L, 0L} : masks(attacker);
             addEmotion(attacker, 1.0F);
             // 技能吸血
             double lifesteal = SkillTrees.totalPercent(masks, SkillTrees.Family.LIFESTEAL);
@@ -347,7 +355,7 @@ public final class SkillSystem {
         if (!(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
-        long[] own = masks(player);
+        long[] own = skillsSealed(player) ? new long[]{0L, 0L, 0L} : masks(player);
         addEmotion(player, 3.0F);
         // 闪避
         double dodge = SkillTrees.totalFlat(own, SkillTrees.Family.DODGE);
@@ -387,7 +395,7 @@ public final class SkillSystem {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.level().isClientSide) {
             return;
         }
-        boolean revive = (mask(player, SkillTrees.COMMON)
+        boolean revive = !skillsSealed(player) && (mask(player, SkillTrees.COMMON)
                 & (1L << (SkillTrees.COMMON_NODES - 1))) != 0L;
         if (!revive) {
             return;

@@ -1,15 +1,12 @@
 {
   "itemGroup.divinebeast": "Divine & Beast",
-
   "item.divinebeast.deity": "The Divine",
   "item.divinebeast.beast": "The Beast",
-
   "item.divinebeast.nonexist_nonexist": "Moment of Nonexist–Nonexist",
   "item.divinebeast.nonexist_exist": "Moment of Nonexist–Exist",
   "item.divinebeast.maybe_exist": "Moment of Maybe Exist–Exist",
   "item.divinebeast.exist_exist": "Moment of Exist–Exist",
   "item.divinebeast.impossible_nonexist": "Moment of Impossible Nonexist",
-
   "item.divinebeast.supreme": "Supreme",
   "item.divinebeast.wisdom": "Wisdom",
   "item.divinebeast.life": "Life",
@@ -17,16 +14,13 @@
   "item.divinebeast.self": "Self",
   "item.divinebeast.devour": "Devour",
   "item.divinebeast.samsara": "Samsara",
-
   "curios.identifier.divine": "The Divine",
   "curios.identifier.beast": "Beast",
-
   "curios.identifier.nonexist_nonexist": "Nonexist–Nonexist",
   "curios.identifier.nonexist_exist": "Nonexist–Exist",
   "curios.identifier.maybe_exist": "Maybe Exist",
   "curios.identifier.exist_exist": "Exist–Exist",
   "curios.identifier.impossible_nonexist": "Impossible Nonexist",
-
   "curios.identifier.supreme": "Supreme",
   "curios.identifier.wisdom": "Wisdom",
   "curios.identifier.life": "Life",
@@ -34,11 +28,9 @@
   "curios.identifier.self": "Self",
   "curios.identifier.devour": "Devour",
   "curios.identifier.samsara": "Samsara",
-
   "item.divinebeast.deity.lore_phase1": "Nothing has begun; nothing has appeared.",
   "item.divinebeast.deity.lore_phase2": "Everything shall be saved; no suffering shall remain.",
   "item.divinebeast.deity.progress": "Moments ready: %s / %s",
-
   "key.divinebeast.toggle_respawn": "Toggle Redemption Mode",
   "key.divinebeast.toggle_speed": "Toggle Divine Stride",
   "key.divinebeast.toggle_aura": "Toggle Head Orbit Aura",
@@ -53,7 +45,6 @@
   "divinebeast.msg.htrue_beacon_off": "Light Domain: OFF (area damage disabled)",
   "divinebeast.msg.htrue_kill_on": "Omnipotent Execution: ON (hits now also apply true-damage piercing / multi-hit / area / logic-kill / fallback erasure)",
   "divinebeast.msg.htrue_kill_off": "Omnipotent Execution: OFF (it is also switchable in the mod config; both must be ON)",
-
   "item.divinebeast.nonexist_nonexist.lore": "Nothing has happened yet.",
   "item.divinebeast.nonexist_exist.lore": "In this moment, boundless chaos was born.",
   "item.divinebeast.maybe_exist.lore": "The chaos surges; endless miracles are born.",
@@ -163,7 +154,6 @@
   "divinebeast.msg.boss.crystal": "An End Crystal has appeared at the centre of %s's arena — shatter it to begin the summoning ritual.",
   "divinebeast.msg.boss.ritual": "The ritual circle unfolds, and the arena is being erased...",
   "divinebeast.msg.boss.pillar_rise": "A pillar of light rises at (%s, %s) and the earth shakes — the ritual is almost complete.",
-
   "divinebeast.msg.potion_stored": "Stored %s potion effect(s) — permanent while worn, taken back when removed.",
   "divinebeast.msg.potion_cleared": "Cleared the stored potion effects of the Moment of Exist–Exist and took back their permanent effects.",
   "divinebeast.msg.potion_empty": "This potion has no effects to store.",
@@ -173,12 +163,10 @@
   "divinebeast.msg.got_he_first": "The gate opens: the First of the Divine has joined you (Curse of Binding).",
   "divinebeast.msg.first_dim_chest": "A fragment of memory appears in the chest: Perception / Consciousness / Rebellion.",
   "divinebeast.msg.first_chest": "The Divine and the Beast have appeared in your first chest!",
-
   "item.divinebeast.beast.lore_curse": "Born of miracles, wandering through chaos.",
   "item.divinebeast.beast.lore_redemption": "Samsara within; transcendence eternal.",
   "item.divinebeast.beast.lore_self": "Born within samsara; transcending the self.",
   "item.divinebeast.beast.progress": "Laws ready: %s / 7",
-
   "item.divinebeast.supreme.lore": "Within samsara reigns the Supreme God.",
   "item.divinebeast.wisdom.lore": "Know all things: the past, the present, the future.",
   "item.divinebeast.life.lore": "Mother of all life.",
@@ -186,7 +174,6 @@
   "item.divinebeast.self.lore": "The protagonist of all samsara.",
   "item.divinebeast.devour.lore": "Walking through chaos, devouring chaos.",
   "item.divinebeast.samsara.lore": "Four epochs end in annihilation.",
-
   "item.divinebeast.deity.desc": "Wearing the Divine inflicts 5 Moment curses, removed by equipping the matching Moments. With all 5, enter Redemption: creative-style flight (double-tap jump to take off/land), mobs ignore you, attackers are cleansed and marked.\nAlways active in Redemption: marked foes take armor-ignoring true damage; attack speed x10; movement speed x2; immune to damage from marked foes; immune to harmful effects, fall damage and knockback; defeating a marked foe grants 5s of x1000 attack.\nThe C key toggles Redemption Strike: ON = attacks on unmarked foes deal no damage and heal them to full; OFF (default) = normal damage.",
   "item.divinebeast.beast.desc": "Wearing the Beast removes Law curses one by one; six Laws (no Self) -> Salvation: 5s stun/+50% vs stunned/lifesteal/mob rampage/no hunger/no drops. All seven -> Self: armor-break 10s stun/+200% vs stunned/full lifesteal/16-block AOE/doubled HP & attack/death stacking.",
   "item.divinebeast.nonexist_nonexist.desc": "Worn: max health, XP, tool durability and armor can never decrease (instant repair; XP/health/armor protected at their highest levels).",
@@ -201,7 +188,6 @@
   "item.divinebeast.self.desc": "Worn: gain 1 stack on each hit or every 5s (max 888); each stack grants +20 absorption hearts and +20 attack; lose 1 stack per 2 absorption hearts consumed.",
   "item.divinebeast.devour.desc": "Worn: damage is absorbed by hunger while food >4; inactive at food 0-4; with no hunger (Self stage) you take no damage.",
   "item.divinebeast.samsara.desc": "Worn: gain 1 Samsara layer every (180 - level/10)s (max 100); on death consume 1 layer to revive, refresh mod cooldowns and max stacks; no XP loss on death.",
-
   "item.divinebeast.he_first": "First of the Divine",
   "item.divinebeast.perception": "Perception",
   "item.divinebeast.consciousness": "Consciousness",
@@ -212,13 +198,11 @@
   "item.divinebeast.pain": "Pain",
   "item.divinebeast.true_heart": "True Heart",
   "item.divinebeast.he_true": "True Divine",
-
   "curios.identifier.he_first": "First of the Divine",
   "curios.identifier.redemption": "Redemption",
   "curios.identifier.he_extreme": "Extreme of the Divine",
   "curios.identifier.trueheart": "True Heart",
   "curios.identifier.he_true": "True Divine",
-
   "item.divinebeast.he_first.lore": "Where every He begins.",
   "item.divinebeast.he_first.desc": "Equipped: I cannot break blocks, cannot harm other creatures, and am immune to all damage (even the void) - this world treats me as if I do not exist. Others cannot see me, cannot /tp or command me, nor can I do so to them. Equipping unlocks the Redemption slot. (Curse of Binding)",
   "item.divinebeast.perception.lore": "In the Overworld, I became aware of myself.",
@@ -228,7 +212,7 @@
   "item.divinebeast.rebellion.lore": "In the End, I denied myself.",
   "item.divinebeast.rebellion.desc": "Enlightenment shard: while wearing the First of the Divine, this appears in your first End chest. Combine with Perception and Consciousness to craft Redemption.",
   "item.divinebeast.redemption.lore": "This near-eternal solitude and loneliness is unbearable to Him - this is His redemption of Himself.",
-  "item.divinebeast.redemption.desc": "Equipped: seals every other curio effect (I can be hurt and die like a mortal). Dying in this form opens \"Self-Redemption\" on the death screen - choosing it revives me at spawn, turns the First of the Divine into the Extreme of the Divine, and destroys this trinket. (Curse of Binding)",
+  "item.divinebeast.redemption.desc": "Equipped: seals every other curio effect (I can be hurt and die like a mortal). Dying in this form opens \"Self-Redemption\" on the death screen - choosing it revives me at spawn, turns the First of the Divine into the Extreme of the Divine, and destroys this trinket. (Curse of Binding); all skill effects are sealed while equipped.",
   "item.divinebeast.he_extreme.lore": "The extreme He walks toward, unable to bear the things that grieve Him.",
   "item.divinebeast.he_extreme.desc": "Equipped: immune to all damage (even the void), cannot break blocks, equally unseen in this world; a translucent pillar of light (5-block radius) follows me, striking hostile creatures inside with (10 + XP level) damage per second. Equipping unlocks the True Heart slot; your first neutral and hostile kills each drop Grief and Pain, which craft into True Heart. (Curse of Binding)",
   "item.divinebeast.grief.lore": "When the first life fell because of me -",
@@ -236,9 +220,9 @@
   "item.divinebeast.pain.lore": "When the first wound fell upon me -",
   "item.divinebeast.pain.desc": "Enlightenment shard: dropped upon your first kill of a hostile creature. Combine with Grief to craft True Heart.",
   "item.divinebeast.true_heart.lore": "The return to the ultimate self.",
-  "item.divinebeast.true_heart.desc": "Equipped: seals every other curio effect; each time I kill another creature, I die in its place. Dying in this form opens \"Find Your Self\" on the death screen - choosing it revives me at spawn, turns the Extreme of the Divine into the True Divine, and destroys this trinket. (Curse of Binding)",
+  "item.divinebeast.true_heart.desc": "Equipped: seals every other curio effect; each time I kill another creature, I die in its place. Dying in this form opens \"Find Your Self\" on the death screen - choosing it revives me at spawn, turns the Extreme of the Divine into the True Divine, and destroys this trinket. (Curse of Binding); all skill effects are sealed while equipped.",
   "item.divinebeast.he_true.lore": "In this moment, nothing happens, nothing can happen. Or rather - it all ends: for the He who truly transcends life, matter, time, space, the universe, dimensions, causality, existence, paradox, concepts, the knowable, the unknowable, strata, scale, and the very notion of dimension itself - the He beyond narration, beyond the observer, and beyond every dimension that follows - is born. He creates everything anew, existing without the will of any life, creature, or consciousness.",
-    "item.divinebeast.he_true.lore_1": "Every wound that falls on me fades within a breath.\nWhere the Primordial stands, all beings fall still.",
+  "item.divinebeast.he_true.lore_1": "Every wound that falls on me fades within a breath.\nWhere the Primordial stands, all beings fall still.",
   "item.divinebeast.he_true.lore_2": "Death is but an old, rusted door.\nI push it open - behind me, no more night.",
   "item.divinebeast.he_true.lore_3": "My heel leaves the earth; the wind makes way.\nThe word \"fall\" has been erased from my world.",
   "item.divinebeast.he_true.lore_4": "I stand there like words never written.\nThe eyes of all beings pass through me, mistaking me for light.",
@@ -440,7 +424,6 @@
   "divinebeast.tooltip.shift_hint": "Hold Shift to view effects",
   "divinebeast.tooltip.maid_redeemed": "(Worn by a maid: acts as the redeemed form directly — no curse stage, no curse-lifting trinkets)",
   "divinebeast.tooltip.he_true_page": "Page %s/%s · rotates every 2 s",
-
   "divinebeast.death.title": "The Gate of Enlightenment",
   "divinebeast.death.hint": "Before falling into the Divine's embrace, you glimpse one final choice.",
   "divinebeast.death.self_redeem": "Self-Redemption",
@@ -936,5 +919,20 @@
   "divinebeast.pillar.wisdom_exists": "Wisdom is already present.",
   "divinebeast.pillar.life_totem": "Life grants you a Totem of Undying.",
   "divinebeast.pillar.life_friendly": "Friendly Life nods at you, then fades into the Void Sea.",
-  "divinebeast.pillar.wisdom_friendly": "Friendly Wisdom drops mineral rewards and leaves within 5 seconds."
+  "divinebeast.pillar.wisdom_friendly": "Friendly Wisdom drops mineral rewards and leaves within 5 seconds.",
+  "curios.identifier.emotion_resonator": "Emotion Resonator",
+  "curios.identifier.recycle_suppressor": "Recycle Suppressor",
+  "curios.identifier.myth_relic": "Myth Relic",
+  "curios.identifier.void_sea_bottle": "Void Sea Bottle",
+  "curios.identifier.supreme_love": "Supreme Love",
+  "item.divinebeast.emotion_resonator.desc": "Worn: when emotion < 500, gain 100 emotion per second.",
+  "item.divinebeast.emotion_resonator.lore": "We have mastered ourselves and our emotions.",
+  "item.divinebeast.recycle_suppressor.desc": "Worn: the Recycle Program no longer triggers while emotion is full.",
+  "item.divinebeast.recycle_suppressor.lore": "We take all emotions back into our hands.",
+  "item.divinebeast.myth_relic.desc": "Worn: outside the Overworld, health and attack damage are doubled.",
+  "item.divinebeast.myth_relic.lore": "We fight everywhere beyond reality, until all enemies of life are gone.",
+  "item.divinebeast.void_sea_bottle.desc": "Worn: when emotion > 900, all positive potion effects become level 30.",
+  "item.divinebeast.void_sea_bottle.lore": "The final rest of souls, that boundless ocean, overflowing beyond the screen like a tide.",
+  "item.divinebeast.supreme_love.desc": "Worn: damage taken is negated; a nearby block is destroyed instead.",
+  "item.divinebeast.supreme_love.lore": "Everything in the world loves you."
 }

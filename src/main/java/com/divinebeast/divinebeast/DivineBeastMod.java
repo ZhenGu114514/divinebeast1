@@ -116,6 +116,8 @@ public class DivineBeastMod {
             CuriosEffects.register();
             // 第 1 批新增的 5 个饰品（Curios 属性加成）
             com.divinebeast.divinebeast.curio.NewCurios.register();
+            // 第 24 批：5 个饰品的专属效果（情绪共鸣器 / 回收抑制器 / 神话族遗物 / 虚之海之瓶 / 至上之爱）
+            com.divinebeast.divinebeast.curio.NewCurioEffects.register();
             MomentEffects.register();
             BeastEffects.register();
             AscensionEffects.register();

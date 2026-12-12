@@ -158,6 +158,11 @@ public final class AscensionEffects {
         }
         Player player = event.player;
         CompoundTag tag = player.getPersistentData();
+        // 第 26 批：救赎 / 本心 装备时封印技能效果
+        //（否则技能加成会让玩家过强、无法按设计死亡/进入下一阶段）
+        if (player.tickCount % 10 == 0) {
+            tag.putBoolean("divinebeast.skills_sealed", effectsDisabled(player));
+        }
         if (tag.contains(TAG_PENDING) && player instanceof ServerPlayer serverPlayer) {
             long pendingAt = tag.getLong(TAG_PENDING);
             if (player.level().getGameTime() - pendingAt > PENDING_TIMEOUT) {

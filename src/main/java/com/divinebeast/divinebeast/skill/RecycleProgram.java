@@ -62,9 +62,10 @@ public final class RecycleProgram {
         long now = player.level().getGameTime();
         long until = data.getLong(K_UNTIL);
         if (until <= 0L) {
-            // 触发判定：情绪拉满 + 冷却结束 + 随机概率
+            // 触发判定：情绪拉满 + 冷却结束 + 随机概率；佩戴回收抑制器时永不触发
             if (SkillSystem.emotionOf(player) >= SkillSystem.MAX_EMOTION
                     && now >= data.getLong(K_COOLDOWN)
+                    && !data.getBoolean("divinebeast.recycle_suppressed")
                     && player.getRandom().nextInt(400) == 0) {
                 data.putLong(K_UNTIL, now + DURATION_TICKS);
                 data.putLong(K_COOLDOWN, now + COOLDOWN_TICKS);

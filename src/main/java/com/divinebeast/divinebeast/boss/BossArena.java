@@ -457,6 +457,24 @@ public final class BossArena {
     private static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             sendArenaInfo(player);
+            // 第 25 批：重进世界 / 切维度回来时，若仪式正在进行，补发法阵开始消息
+            // （防止客户端漏包、或仪式开始时玩家不在线导致法阵一直不显示）
+            MinecraftServer server = player.getServer();
+            if (server == null) {
+                return;
+            }
+            for (ResourceKey<Level> key : new ResourceKey[]{Level.OVERWORLD, Level.NETHER, Level.END}) {
+                DivineBoss.Kind kind = kindFor(key);
+                ServerLevel level = server.getLevel(key);
+                if (kind == null || level == null || player.level() != level) {
+                    continue;
+                }
+                BossArenaData data = BossArenaData.of(level);
+                if (data.phase() == PHASE_RITUAL) {
+                    Networking.sendToPlayer(player, new CircleRenderMessage(kind.ordinal(),
+                            data.siteX(), data.siteZ(), circleY(data), true));
+                }
+            }
         }
     }
 
@@ -852,6 +870,15 @@ public final class BossArena {
 
     private static void tickRitual(ServerLevel level, DivineBoss.Kind kind, BossArenaData data) {
         Summon summon = SUMMONS.computeIfAbsent(level.dimension(), key -> new Summon());
+        // 第 25 批：仪式进行中每 2 秒补发一次法阵开始消息，
+        // 避免客户端漏包 / 重进世界后法阵不显示（客户端收到后只是重新置为激活状态）
+        if (level.getGameTime() % 40L == 0L && summon.stage < STAGE_FADE) {
+            CircleRenderMessage circle = new CircleRenderMessage(kind.ordinal(),
+                    data.siteX(), data.siteZ(), circleY(data), true);
+            for (ServerPlayer player : level.players()) {
+                Networking.sendToPlayer(player, circle);
+            }
+        }
         // 末地：就算水晶提前被打碎，也继续把预建的 5 个圆柱环建完（不清理重建）
         advanceEndRingPrebuild(level, data, kind);
         try {
