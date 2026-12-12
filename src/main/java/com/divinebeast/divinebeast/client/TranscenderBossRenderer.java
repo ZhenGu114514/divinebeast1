@@ -15,8 +15,7 @@ public class TranscenderBossRenderer extends LivingEntityRenderer<TranscenderBos
             new ResourceLocation("divinebeast", "textures/entity/transcender_boss.png");
 
     public TranscenderBossRenderer(EntityRendererProvider.Context context) {
-        super(context, new BossStyleModel<TranscenderBoss>(
-                context.bakeLayer(ModelLayers.PLAYER), false, 5), 0.7F);
+        super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.7F);
         this.addLayer(new BossEyesLayer<>(this));
     }
 
@@ -27,7 +26,7 @@ public class TranscenderBossRenderer extends LivingEntityRenderer<TranscenderBos
 
     @Override
     protected void scale(TranscenderBoss entity, PoseStack poseStack, float partialTick) {
-        poseStack.scale(1.1F, 1.1F, 1.1F);
+        poseStack.scale(1.15F, 1.15F, 1.15F);
     }
 
     /** 终局 BOSS 自带微弱“自发光”：黑暗中也看得清模型。 */

@@ -25,8 +25,7 @@ public class BossRenderer extends LivingEntityRenderer<DivineBoss, PlayerModel<D
             new ResourceLocation("divinebeast", "textures/entity/he_boss.png");
 
     public BossRenderer(EntityRendererProvider.Context context) {
-        super(context, new BossStyleModel<DivineBoss>(
-                context.bakeLayer(ModelLayers.PLAYER), false, 0), 0.6F);
+        super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.6F);
         this.addLayer(new BossEyesLayer<>(this));
     }
 
@@ -42,9 +41,9 @@ public class BossRenderer extends LivingEntityRenderer<DivineBoss, PlayerModel<D
     @Override
     protected void scale(DivineBoss entity, PoseStack poseStack, float partialTick) {
         float scale = switch (entity.kind()) {
-            case SELF -> 1.0F;
-            case BEAST -> 1.15F;
-            default -> 1.3F;
+            case SELF -> 1.2F;
+            case BEAST -> 1.35F;
+            default -> 1.5F;
         };
         poseStack.scale(scale, scale, scale);
     }

@@ -15,8 +15,7 @@ public class MirrorBossRenderer extends LivingEntityRenderer<MirrorBoss, PlayerM
             new ResourceLocation("divinebeast", "textures/entity/mirror_boss.png");
 
     public MirrorBossRenderer(EntityRendererProvider.Context context) {
-        super(context, new BossStyleModel<MirrorBoss>(
-                context.bakeLayer(ModelLayers.PLAYER), false, 2), 0.6F);
+        super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.6F);
         this.addLayer(new BossEyesLayer<>(this));
     }
 
