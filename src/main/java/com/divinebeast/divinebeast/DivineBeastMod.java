@@ -68,6 +68,8 @@ public class DivineBeastMod {
         com.divinebeast.divinebeast.boss.ModEntities.register(modBus);
         // 中立 boss 的竞技场：距中心 1000 格外选址 → 玩家靠近时清场铺地 → 召唤
         com.divinebeast.divinebeast.boss.BossArena.register();
+        // 竞技场开关命令：/divinebeast arena on|off|status|locate（默认关闭，用传送器或命令开启）
+        com.divinebeast.divinebeast.boss.ArenaCommand.register();
         // 光柱（祂剑被动 + 『祂』的招式共用）
         com.divinebeast.divinebeast.boss.LightPillar.register();
         // 三个 boss 盔甲的套装效果（每件 / 全套）
@@ -102,6 +104,9 @@ public class DivineBeastMod {
         // 第 2 批：情绪 HUD + K 键技能树界面
         DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
                 () -> () -> com.divinebeast.divinebeast.client.SkillClient.init(modBus));
+        // 第 18 批：物品提示（说明 + 防御/韧性/攻击/饱食度等数值）
+        DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
+                () -> () -> com.divinebeast.divinebeast.client.ItemTooltipHandler.init());
         // FTB Quests 可选前置：装有时把内置任务书章节注入服务端 config（不引用 FTB 类）
         com.divinebeast.divinebeast.integration.FTBQuestsCompat.registerIfPresent();
 

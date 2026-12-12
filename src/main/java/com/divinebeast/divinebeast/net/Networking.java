@@ -92,6 +92,11 @@ public final class Networking {
                 TimeJumpMessage::encode,
                 TimeJumpMessage::decode,
                 TimeJumpMessage::handle);
+        // 第 18 批：情绪每次增减都单独通知客户端（HUD 浮动提示）
+        CHANNEL.registerMessage(nextId++, EmotionChangeMessage.class,
+                EmotionChangeMessage::encode,
+                EmotionChangeMessage::decode,
+                EmotionChangeMessage::handle);
     }
 
     public static void sendToServer(Object message) {

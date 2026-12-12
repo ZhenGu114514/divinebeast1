@@ -41,6 +41,12 @@ public class BossArenaData extends SavedData {
     private java.util.UUID crystalUuid;
     /** 末影水晶的 Y（法阵与光柱的基准高度） */
     private double crystalY = Double.NaN;
+    /** 本世界是否显式设置过竞技场自动逻辑开关（false = 跟随配置文件默认值） */
+    private boolean autoSet;
+    /** 显式设置时：是否启用竞技场自动逻辑（默认关闭，使用传送器时自动开启） */
+    private boolean autoEnabled;
+    /** 本世界是否已经完成"开局初始化"：选址 + 基岩平台 + 末影水晶（每个维度一次） */
+    private boolean bootstrapped;
 
     public BossArenaData() {
     }
@@ -56,6 +62,9 @@ public class BossArenaData extends SavedData {
         data.awakenings = tag.getInt("Awakenings");
         data.pacified = tag.getBoolean("Pacified");
         data.phase = tag.getInt("Phase");
+        data.autoSet = tag.getBoolean("AutoSet");
+        data.autoEnabled = tag.getBoolean("AutoEnabled");
+        data.bootstrapped = tag.getBoolean("Bootstrapped");
         if (tag.hasUUID("Crystal")) {
             data.crystalUuid = tag.getUUID("Crystal");
         }
@@ -78,6 +87,9 @@ public class BossArenaData extends SavedData {
         tag.putInt("Awakenings", this.awakenings);
         tag.putBoolean("Pacified", this.pacified);
         tag.putInt("Phase", this.phase);
+        tag.putBoolean("AutoSet", this.autoSet);
+        tag.putBoolean("AutoEnabled", this.autoEnabled);
+        tag.putBoolean("Bootstrapped", this.bootstrapped);
         if (this.crystalUuid != null) {
             tag.putUUID("Crystal", this.crystalUuid);
         }
@@ -183,6 +195,33 @@ public class BossArenaData extends SavedData {
 
     public void clearCrystal() {
         this.crystalUuid = null;
+        this.setDirty();
+    }
+
+    /** 本世界是否显式设置过竞技场自动开关。 */
+    public boolean hasAutoSetting() {
+        return this.autoSet;
+    }
+
+    /** 显式设置的竞技场自动开关值（仅在 {@link #hasAutoSetting()} 为真时有意义）。 */
+    public boolean isAutoEnabled() {
+        return this.autoEnabled;
+    }
+
+    /** 显式设置竞技场自动开关（存入存档，跨重启保留）。 */
+    public void setAutoEnabled(boolean value) {
+        this.autoSet = true;
+        this.autoEnabled = value;
+        this.setDirty();
+    }
+
+    /** 本维度是否已完成开局初始化（选址 + 基岩平台 + 末影水晶）。 */
+    public boolean bootstrapped() {
+        return this.bootstrapped;
+    }
+
+    public void setBootstrapped(boolean value) {
+        this.bootstrapped = value;
         this.setDirty();
     }
 }

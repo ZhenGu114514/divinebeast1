@@ -29,6 +29,23 @@ public final class SkillClient {
     private static boolean unlimited;
     private static int era;
 
+    /** 情绪变动浮动提示（每次增减一条，2.5 秒淡出）。 */
+    private record EmotionPopup(float delta, long expireAt) {
+    }
+
+    private static final java.util.List<EmotionPopup> EMOTION_POPUPS = new java.util.ArrayList<>();
+
+    /** 服务端每发生一次情绪增减都会调用这里（见 EmotionChangeMessage）。 */
+    public static void onEmotionChange(float delta) {
+        if (delta == 0.0F) {
+            return;
+        }
+        EMOTION_POPUPS.add(new EmotionPopup(delta, System.currentTimeMillis() + 2500L));
+        while (EMOTION_POPUPS.size() > 6) {
+            EMOTION_POPUPS.remove(0);
+        }
+    }
+
     private SkillClient() {
     }
 
@@ -131,5 +148,21 @@ public final class SkillClient {
         gui.drawString(minecraft.font,
                 Component.translatable("skill.divinebeast.hud_hint"),
                 x, y + 34, 0xFFAAAAAA, false);
+        // 情绪每次增减的浮动提示：HUD 上方逐条显示，2.5 秒淡出
+        long now = System.currentTimeMillis();
+        EMOTION_POPUPS.removeIf(popup -> now >= popup.expireAt());
+        int popupY = y - 38;
+        for (int i = EMOTION_POPUPS.size() - 1; i >= 0; i--) {
+            EmotionPopup popup = EMOTION_POPUPS.get(i);
+            float remain = (popup.expireAt() - now) / 2500.0F;
+            int alpha = (int) (Math.min(1.0F, remain * 3.0F) * 255.0F);
+            String amount = String.format(java.util.Locale.ROOT, "%.1f", Math.abs(popup.delta()));
+            Component line = popup.delta() > 0.0F
+                    ? Component.translatable("skill.divinebeast.emotion_gain", amount)
+                    : Component.translatable("skill.divinebeast.emotion_loss", amount);
+            gui.drawString(minecraft.font, line, x, popupY,
+                    (alpha << 24) | (popup.delta() > 0.0F ? 0xE0379B : 0xBBBBBB), false);
+            popupY -= 11;
+        }
     }
 }

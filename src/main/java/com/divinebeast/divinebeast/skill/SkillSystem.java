@@ -166,7 +166,9 @@ public final class SkillSystem {
         var data = player.getPersistentData();
         float gain = amount * (1.0F + (float) SkillTrees.totalPercent(masks(player),
                 SkillTrees.Family.EMOTION_GAIN));
-        float emotion = Math.min(MAX_EMOTION, data.getFloat(K_EMOTION) + gain);
+        float before = data.getFloat(K_EMOTION);
+        float emotion = Math.min(MAX_EMOTION, before + gain);
+        float applied = emotion - before;
         data.putFloat(K_EMOTION, emotion);
         float accum = data.getFloat(K_ACCUM) + gain;
         int gained = 0;
@@ -175,6 +177,10 @@ public final class SkillSystem {
             gained++;
         }
         data.putFloat(K_ACCUM, accum);
+        if (player instanceof ServerPlayer sp && applied != 0.0F) {
+            // 情绪每次变化都单独推给客户端，HUD 上显示 +X
+            Networking.sendToPlayer(sp, new com.divinebeast.divinebeast.net.EmotionChangeMessage(applied));
+        }
         if (gained > 0 && player instanceof ServerPlayer sp) {
             addSkillPoints(sp, gained);
         }
@@ -288,7 +294,10 @@ public final class SkillSystem {
         if (player.tickCount % 40 == 0) {
             float emotion = emotionOf(player);
             if (emotion > 0.0F) {
+                float applied = Math.min(1.0F, emotion);
                 player.getPersistentData().putFloat(K_EMOTION, Math.max(0.0F, emotion - 1.0F));
+                Networking.sendToPlayer(player,
+                        new com.divinebeast.divinebeast.net.EmotionChangeMessage(-applied));
             }
             double regen = SkillTrees.totalFlat(masks(player), SkillTrees.Family.REGEN);
             if (regen > 0.0D && player.getHealth() < player.getMaxHealth()) {

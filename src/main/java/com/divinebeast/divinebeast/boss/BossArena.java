@@ -374,10 +374,80 @@ public final class BossArena {
 
     public static void register() {
         MinecraftForge.EVENT_BUS.addListener(BossArena::onLevelTick);
+        MinecraftForge.EVENT_BUS.addListener(BossArena::onServerTick);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, BossArena::onBossDeath);
         MinecraftForge.EVENT_BUS.addListener(BossArena::onPlayerDeath);
         // 登录时把三个维度的场地坐标推给客户端（罗盘 HUD）
         MinecraftForge.EVENT_BUS.addListener(BossArena::onPlayerLogin);
+    }
+
+    // ==================================================================
+    // 开局初始化（每个世界、每个维度只做一次）
+    // ==================================================================
+
+    private static int bootstrapStep;
+    private static MinecraftServer bootstrapServer;
+
+    /**
+     * 世界加载后的前三个 tick，依次为主世界 / 地狱 / 末地做开局初始化：
+     * <b>只选址 + 生成半径 5 的基岩平台 + 末影水晶</b>，其余（圆环、场地改造、
+     * 清理、仪式）一概不做——那些只在玩家打碎水晶之后才开始。
+     *
+     * <p>这样罗盘 HUD 一进世界就能看到坐标，也不需要传送器或先打凋零。
+     */
+    private static void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        MinecraftServer server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (server == null) {
+            return;
+        }
+        if (server != bootstrapServer) {
+            bootstrapServer = server;
+            bootstrapStep = 0;
+        }
+        if (bootstrapStep >= 3) {
+            return;
+        }
+        ServerLevel level = switch (bootstrapStep) {
+            case 0 -> server.getLevel(Level.OVERWORLD);
+            case 1 -> server.getLevel(Level.NETHER);
+            default -> server.getLevel(Level.END);
+        };
+        bootstrapStep++;
+        if (level == null) {
+            return;
+        }
+        DivineBoss.Kind kind = kindFor(level.dimension());
+        if (kind == null) {
+            return;
+        }
+        BossArenaData data = BossArenaData.of(level);
+        if (data.bootstrapped()) {
+            return;
+        }
+        // 第一次进入这个世界：默认开启竞技场自动逻辑（除非玩家用命令显式关过）
+        BossArenaData root = BossArenaData.of(server.overworld());
+        if (!root.hasAutoSetting()) {
+            root.setAutoEnabled(true);
+        }
+        ensureSite(level, data);
+        // 只生成基岩平台 + 末影水晶：不建圆环、不改造地形、不做任何扫描
+        if (data.phase() == 0 || data.phase() == PHASE_SITE) {
+            int cx = data.siteX();
+            int cz = data.siteZ();
+            // 平台半径 5：把可能覆盖到的 1~4 个区块同步加载好（只此一次，不扩散）
+            for (int bx = cx - 5; bx <= cx + 5; bx += 16) {
+                for (int bz = cz - 5; bz <= cz + 5; bz += 16) {
+                    level.getChunk(bx >> 4, bz >> 4);
+                }
+            }
+            placeCrystal(level, data, kind);
+        }
+        data.setBootstrapped(true);
+        LOGGER.info("[divinebeast] {} 开局初始化完成：基岩平台 + 末影水晶已就位（其余场地内容等打碎水晶后再生）",
+                level.dimension().location());
     }
 
     // ==================================================================
@@ -487,6 +557,35 @@ public final class BossArena {
         return null;
     }
 
+    /**
+     * 本世界竞技场自动逻辑是否启用：
+     * 优先读存档里显式开关（用传送器/命令设置，存入主世界数据），
+     * 没有显式设置时跟随配置文件 {@code boss_arena_enabled}（默认 false）。
+     */
+    public static boolean automationEnabled(ServerLevel level) {
+        BossArenaData root = BossArenaData.of(level.getServer().overworld());
+        if (root.hasAutoSetting()) {
+            return root.isAutoEnabled();
+        }
+        try {
+            return com.divinebeast.divinebeast.DivineBeastConfig.BOSS_ARENA_ENABLED.get();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    /** 显式设置本世界竞技场自动逻辑开关（传入任意维度，实际存在主世界数据里）。 */
+    public static void setAutomationEnabled(ServerLevel anyLevel, boolean enabled) {
+        BossArenaData.of(anyLevel.getServer().overworld()).setAutoEnabled(enabled);
+    }
+
+    /** 若该维度还没选址则立即选址（传送器/命令用）。 */
+    public static void ensureSite(ServerLevel level, BossArenaData data) {
+        if (!data.isChosen()) {
+            chooseSite(level, data);
+        }
+    }
+
     // ==================================================================
     // 主循环
     // ==================================================================
@@ -499,8 +598,8 @@ public final class BossArena {
         if (kind == null) {
             return;
         }
-        // 总开关：默认关闭（配置 boss_arena_enabled=false），靠近场地不做任何事
-        if (!com.divinebeast.divinebeast.DivineBeastConfig.BOSS_ARENA_ENABLED.get()) {
+        // 总开关：默认关闭；用传送器/命令可为本世界打开（存档持久化）
+        if (!automationEnabled(level)) {
             return;
         }
         // 高空俯视的玩家：持续清空坠落距离，落地前不掉伤害
@@ -774,12 +873,9 @@ public final class BossArena {
                     Job job = summon.job;
                     summon.timer++;
                     summon.clock++;
-                    // 至少演满 30 秒：方块少的时候也要等够时间；流体也要扫完
-                    boolean fluidDone = job.columnsX != null
-                            && job.fluidCursor >= job.columnsX.length;
-                    if (scanned && fluidDone && summon.timer >= ABSORB_MIN_TICKS) {
-                        // 清到过流体 → 结束时把最多的那种流体铺满最外圈
-                        fillOuterRingWithFluid(level, kind, data, summon, job);
+                    // 第 19 批：流体不再单独扫第二遍（以前要等固体挖完、圆环建完才清流体，
+                    // 既拖时间又卡）——现在同一列里固体和流体一起清完就直接进入浇注
+                    if (scanned && summon.timer >= ABSORB_MIN_TICKS) {
                         summon.stage = STAGE_POUR;
                         summon.timer = 0;
                         LOGGER.info("[divinebeast] {} 吸收完成（圆环 {} 块 / {} 环），开始浇注台面",
@@ -799,18 +895,22 @@ public final class BossArena {
                         summon.timer = 0;
                         // 台面完成：停止旋转，多余的方块留在空中（不收回）
                         summon.rotationStopped = true;
+                        // 结束后单独的全场地流体清扫从头开始
+                        summon.job.fluidCursor = -1;
                     }
                 }
                 case STAGE_CLEANUP -> {
                     emitCircle(level, kind, data, summon.timer);
                     boolean cleaned = cleanupTick(level, kind, data, summon);
+                    // 结束后单独再扫一遍全场地流体：建造期间可能还有外面渗进来的水/岩浆
+                    boolean fluidSwept = sweepFluids(level, summon.job);
                     arriveRingBlocks(level, data, summon, kind);
                     summon.timer++;
-                    if (cleaned) {
+                    if (cleaned && fluidSwept) {
                         summon.stage = STAGE_PILLAR;
                         summon.timer = 0;
                         startPillar(level, data);
-                        LOGGER.info("[divinebeast] {} 场地总清理完成（半径 {} 内只保留本次建造之物）",
+                        LOGGER.info("[divinebeast] {} 场地总清理完成（半径 {} 内只保留本次建造之物，流体已全部清空）",
                                 level.dimension().location(), RADIUS);
                     }
                 }
@@ -1147,7 +1247,9 @@ public final class BossArena {
         int maxY = level.getMaxBuildHeight() - 1;
         // 关键：连"场地表层"一起吸收 —— 平坦地形的地面之上全是空气，
         // 只清地面以上会一块都吸不到，圆环自然永远是空的。
-        int minY = Math.max(level.getMinBuildHeight() + 1, job.y0 - 1);        // 从"最中心、最高处"开始消：列已经按离中心的距离排好，每列从最高往下消
+        int minY = Math.max(level.getMinBuildHeight() + 1, job.y0 - 1);
+        // 流体清理深度：同一列里把台面以下的流体也一并清掉（不再等全部挖完再单独扫）
+        int fluidMinY = Math.max(level.getMinBuildHeight() + 1, job.y0 - 32);
         if (job.clearCursor < 0) {
             job.clearCursor = 0;
             job.clearY = maxY;
@@ -1162,35 +1264,46 @@ public final class BossArena {
             int blockY = job.clearY;
             BlockPos pos = new BlockPos(x, blockY, z);
             BlockState state = level.getBlockState(pos);
+            boolean belowFloor = blockY < minY;
             if (!state.isAir() && !summon.ringKeys.contains(pos.asLong())) {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
-                if (state.is(Blocks.WATER)) {
-                    job.waterCleared++;
-                } else if (state.is(Blocks.LAVA)) {
-                    job.lavaCleared++;
+                if (belowFloor) {
+                    // 台面以下：固体保持不动，只把水 / 岩浆一起清掉（防止池子灌回来）
+                    if (!state.getFluidState().isEmpty()) {
+                        if (state.is(Blocks.WATER)) {
+                            job.waterCleared++;
+                        } else if (state.is(Blocks.LAVA)) {
+                            job.lavaCleared++;
+                        }
+                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                    }
+                } else {
+                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                    if (state.is(Blocks.WATER)) {
+                        job.waterCleared++;
+                    } else if (state.is(Blocks.LAVA)) {
+                        job.lavaCleared++;
+                    }
+                    // 每吸收一块：从法阵中心打出一道【倾斜光束】，终点就落在这块方块上
+                    if (beams < BEAM_MAX_PER_TICK) {
+                        emitBeam(level, data, x + 0.5D, blockY + 0.5D, z + 0.5D);
+                        beams++;
+                    }
+                    // 流体（水/岩浆）只清掉、不参与圆环
+                    if (state.getFluidState().isEmpty()) {
+                        queueRingBlocks(summon, state);
+                    }
+                    cleared++;
                 }
-                // 每吸收一块：从法阵中心打出一道【倾斜光束】，终点就落在这块方块上
-                if (beams < BEAM_MAX_PER_TICK) {
-                    emitBeam(level, data, x + 0.5D, blockY + 0.5D, z + 0.5D);
-                    beams++;
-                }
-                // 流体（水/岩浆）只清掉、不参与
-                if (state.getFluidState().isEmpty()) {
-                    queueRingBlocks(summon, state);
-                }
-                cleared++;
             }
             examined++;
             job.clearY--;
-            if (job.clearY < minY) {
+            if (job.clearY < fluidMinY) {
                 job.clearCursor++;
                 job.clearY = maxY;
             }
         }
-        // 光束散掉之后，方块一块块出现在圆环上（随机分布到各个环）
+        // 光束散掉之后，方块一块块出现在圆环上（随机分布到各环）
         arriveRingBlocks(level, data, summon, kind);
-        // 生成过程中把范围内的水 / 岩浆全部清掉
-        sweepFluids(level, job);
         return job.clearCursor >= job.columnsX.length;
     }
 
@@ -1278,40 +1391,6 @@ public final class BossArena {
             }
         }
         return job.cleanCursor >= job.columnsX.length;
-    }
-
-    /**
-     * 把场地范围内的<b>所有流体</b>（水 / 岩浆，地狱里主要是岩浆）清成空气：
-     * 从上往下扫——台面以上 8 格、台面以下 32 格都在清扫范围内；
-     * 建造过程中会不断重扫，防止外面流进来的液体再把场地灌了。
-     */
-    private static void sweepFluids(ServerLevel level, Job job) {
-        if (job.columnsX == null) {
-            return;
-        }
-        if (job.fluidCursor < 0) {
-            job.fluidCursor = 0;
-        }
-        int bottom = job.y0 - 32;
-        int top = job.y0 + 8;
-        int budget = FLUID_COLUMNS_PER_TICK;
-        while (budget-- > 0 && job.fluidCursor < job.columnsX.length) {
-            int x = job.columnsX[job.fluidCursor];
-            int z = job.columnsZ[job.fluidCursor];
-            job.fluidCursor++;
-            for (int y = top; y >= bottom; y--) {
-                BlockPos p = new BlockPos(x, y, z);
-                BlockState fluid = level.getBlockState(p);
-                if (!fluid.getFluidState().isEmpty()) {
-                    if (fluid.is(Blocks.WATER)) {
-                        job.waterCleared++;
-                    } else if (fluid.is(Blocks.LAVA)) {
-                        job.lavaCleared++;
-                    }
-                    level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
-                }
-            }
-        }
     }
 
     /**
@@ -1853,16 +1932,22 @@ public final class BossArena {
         if (job.cursor >= job.columnsX.length) {
             return true;
         }
-        // 建造过程中持续清流体（尤其地狱的岩浆）：扫完一轮就从头再扫，防止外面流进来
-        if (job.fluidCursor >= job.columnsX.length) {
-            job.fluidCursor = 0;
-        }
-        sweepFluids(level, job);
+        // 第 19 批：浇注阶段不再反复重扫流体——
+        // 流体已在吸收阶段"同一列里和固体一起清完"，这里直接铺台面即可
         int budget = POUR_COLUMNS_PER_TICK;
         while (budget-- > 0 && job.cursor < job.columnsX.length) {
             int x = job.columnsX[job.cursor];
             int z = job.columnsZ[job.cursor];
             job.cursor++;
+            // 第 19 批修正：铺台面前先清掉这一列的流体（水/岩浆），
+            // 否则建造期间液体会一直流动，占用大量 tick 计算 → 卡
+            for (int fy = job.y0 + 8; fy >= job.y0 - 32; fy--) {
+                BlockPos fluidPos = new BlockPos(x, fy, z);
+                BlockState fluidState = level.getBlockState(fluidPos);
+                if (!fluidState.getFluidState().isEmpty()) {
+                    level.setBlock(fluidPos, Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
             // 点缀用的同心圆优先（不同材质），其余用底座材质
             BlockState decor = decorBlock(kind, job.seed, job.centerX, job.centerZ, x, z);
             BlockState state = decor != null ? decor
@@ -1877,6 +1962,43 @@ public final class BossArena {
                     x + 0.5D, job.y0 + 1.2D, z + 0.5D);
         }
         return job.cursor >= job.columnsX.length;
+    }
+
+    /**
+     * 第 19 批：结束后单独扫一遍全场地流体（保留该步骤）。
+     *
+     * <p>建造期间已经以"每列清流体 + 吸收时同列清流体"避免液体持续流动；
+     * 这一遍是收尾：半径内从台面以上 8 格到台面以下 32 格，把所有水 / 岩浆清成空气。
+     * 分批推进，整个 range 扫完返回 true（由 {@code STAGE_CLEANUP} 等待）。
+     */
+    private static boolean sweepFluids(ServerLevel level, Job job) {
+        if (job.columnsX == null) {
+            return true;
+        }
+        if (job.fluidCursor < 0) {
+            job.fluidCursor = 0;
+        }
+        int bottom = job.y0 - 32;
+        int top = job.y0 + 8;
+        int budget = FLUID_COLUMNS_PER_TICK;
+        while (budget-- > 0 && job.fluidCursor < job.columnsX.length) {
+            int x = job.columnsX[job.fluidCursor];
+            int z = job.columnsZ[job.fluidCursor];
+            job.fluidCursor++;
+            for (int y = top; y >= bottom; y--) {
+                BlockPos p = new BlockPos(x, y, z);
+                BlockState fluid = level.getBlockState(p);
+                if (!fluid.getFluidState().isEmpty()) {
+                    if (fluid.is(Blocks.WATER)) {
+                        job.waterCleared++;
+                    } else if (fluid.is(Blocks.LAVA)) {
+                        job.lavaCleared++;
+                    }
+                    level.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+        }
+        return job.fluidCursor >= job.columnsX.length;
     }
 
     /**

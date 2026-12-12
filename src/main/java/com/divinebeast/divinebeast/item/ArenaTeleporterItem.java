@@ -31,12 +31,16 @@ public class ArenaTeleporterItem extends Item {
         if (level.isClientSide || !(player instanceof ServerPlayer serverPlayer)) {
             return InteractionResultHolder.success(stack);
         }
-        // 竞技场自动逻辑默认关闭：关闭时不传送（避免传送到未选定的默认坐标/触发任何生成）
-        if (!com.divinebeast.divinebeast.DivineBeastConfig.BOSS_ARENA_ENABLED.get()) {
+        // 若本世界还没开启竞技场自动逻辑：这次使用传送器就为本世界开启（存档持久化），
+        // 不再需要退出游戏改配置文件
+        if (!com.divinebeast.divinebeast.boss.BossArena.automationEnabled(serverPlayer.serverLevel())
+                || !com.divinebeast.divinebeast.boss.BossArenaData
+                        .of(serverPlayer.server.overworld()).hasAutoSetting()) {
+            com.divinebeast.divinebeast.boss.BossArena.setAutomationEnabled(
+                    serverPlayer.serverLevel(), true);
             serverPlayer.displayClientMessage(net.minecraft.network.chat.Component
-                    .translatable("divinebeast.msg.arena_disabled")
-                    .withStyle(net.minecraft.ChatFormatting.GRAY), true);
-            return InteractionResultHolder.pass(stack);
+                    .translatable("divinebeast.msg.arena_auto_enabled")
+                    .withStyle(net.minecraft.ChatFormatting.AQUA), false);
         }
         ServerLevel target = switch (kind) {
             case SELF -> serverPlayer.server.getLevel(Level.OVERWORLD);
@@ -47,6 +51,8 @@ public class ArenaTeleporterItem extends Item {
             return InteractionResultHolder.fail(stack);
         }
         BossArenaData data = BossArenaData.of(target);
+        // 还没选过场地：立刻选址（同时把坐标同步给罗盘 HUD）
+        com.divinebeast.divinebeast.boss.BossArena.ensureSite(target, data);
         double x = data.siteX() + 0.5D;
         double z = data.siteZ() + 0.5D;
         double y;

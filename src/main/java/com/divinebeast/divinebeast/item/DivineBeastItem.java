@@ -229,21 +229,10 @@ public class DivineBeastItem extends Item {
         //（无 Curios 时用通用描述兜底，避免诅咒阶段剧透后续阶段效果）
         boolean dynamicCore = level != null && level.isClientSide && CompatChecks.curiosLoaded()
                 && (stack.is(ModItems.DEITY.get()) || stack.is(ModItems.BEAST.get()));
-        // 证悟五阶段饰品（真者祂已单独处理）：正常只显示文本(lore)，按住 Shift 才显示效果描述
-        boolean stageTrinket = stack.is(ModItems.HE_FIRST.get())
-                || stack.is(ModItems.REDEMPTION.get())
-                || stack.is(ModItems.HE_EXTREME.get())
-                || stack.is(ModItems.TRUE_HEART.get());
+        // 第 18 批：证悟阶段饰品也始终显示效果描述（不再需要按住 Shift）
         if (!dynamicCore) {
-            boolean shiftDown = level != null && level.isClientSide
-                    && net.minecraft.client.gui.screens.Screen.hasShiftDown();
-            if (stageTrinket && !shiftDown) {
-                tooltip.add(Component.translatable("divinebeast.tooltip.shift_hint")
-                        .withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
-            } else {
-                tooltip.add(Component.translatable(stack.getDescriptionId() + ".desc")
-                        .withStyle(ChatFormatting.GRAY));
-            }
+            tooltip.add(Component.translatable(stack.getDescriptionId() + ".desc")
+                    .withStyle(ChatFormatting.GRAY));
         }
     }
 
