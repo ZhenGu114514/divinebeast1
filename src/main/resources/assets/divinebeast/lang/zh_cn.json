@@ -905,5 +905,6 @@
   "tooltip.divinebeast.curio.recycle_suppressor": "饰品加成：护甲 +6、生命上限 +2，并各自额外 +10%",
   "tooltip.divinebeast.curio.myth_relic": "饰品加成：生命上限 +6、幸运 +2",
   "tooltip.divinebeast.curio.void_sea_bottle": "饰品加成：生命上限 +2、击退抗性 +10%，并额外 +10%",
-  "tooltip.divinebeast.curio.supreme_love": "饰品加成：生命上限 +10、护甲 +4，并额外 +15%"
+  "tooltip.divinebeast.curio.supreme_love": "饰品加成：生命上限 +10、护甲 +4，并额外 +15%",
+  "divinebeast.summon.spawned": "%s 已现身于 (%s, %s, %s)"
 }

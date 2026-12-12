@@ -79,6 +79,11 @@ public class PillarGod extends Monster {
         this.bossBar.setProgress(this.getHealth() / this.getMaxHealth());
         this.bossBar.setName(this.getDisplayName());
         BossScaling.scale(this);
+        // 第 20 批：紫黑粒子气场
+        if (this.tickCount % 5 == 0 && this.level() instanceof net.minecraft.server.level.ServerLevel auraLevel) {
+            auraLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.DRAGON_BREATH,
+                    this.getX(), this.getY() + 1.4D, this.getZ(), 3, 0.5D, 1.1D, 0.5D, 0.01D);
+        }
         this.updatePhase();
         this.tickAbilities();
         if (this.announceCooldown > 0) {

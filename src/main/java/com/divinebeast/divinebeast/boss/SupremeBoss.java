@@ -73,6 +73,13 @@ public class SupremeBoss extends Monster {
         this.bossBar.setProgress(this.getHealth() / this.getMaxHealth());
         this.bossBar.setName(this.getDisplayName());
         BossScaling.scale(this);
+        // 第 20 批：金白色神光粒子，凸显至高神的存在感
+        if (this.tickCount % 4 == 0 && this.level() instanceof net.minecraft.server.level.ServerLevel auraLevel) {
+            auraLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
+                    this.getX(), this.getY() + 1.5D, this.getZ(), 5, 0.6D, 1.2D, 0.6D, 0.02D);
+            auraLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.FIREWORK,
+                    this.getX(), this.getY() + 2.2D, this.getZ(), 3, 0.8D, 0.3D, 0.8D, 0.02D);
+        }
         // 助战镜像主角：击败过镜像主角 + 拥有无限跳跃的玩家挑战时出现
         if (!this.allyMirrorSpawned && this.tickCount % 20 == 0) {
             Player near = this.level().getNearestPlayer(this, 64.0D);
@@ -139,5 +146,12 @@ public class SupremeBoss extends Monster {
     public void stopSeenByPlayer(ServerPlayer player) {
         super.stopSeenByPlayer(player);
         this.bossBar.removePlayer(player);
+    }
+
+    /** 终局 BOSS 不会被摔死（曾出现召唤后从高空直接摔死、玩家看不到模型的问题）。 */
+    @Override
+    protected boolean causeFallDamage(float fallDistance, float multiplier,
+                                      net.minecraft.world.damagesource.DamageSource source) {
+        return false;
     }
 }

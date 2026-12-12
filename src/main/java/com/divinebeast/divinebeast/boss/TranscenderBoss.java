@@ -68,6 +68,11 @@ public class TranscenderBoss extends Monster {
             return;
         }
         BossScaling.scale(this);
+        // 第 20 批：银青色电光粒子
+        if (this.tickCount % 5 == 0 && this.level() instanceof net.minecraft.server.level.ServerLevel auraLevel) {
+            auraLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                    this.getX(), this.getY() + 1.2D, this.getZ(), 4, 0.5D, 1.0D, 0.5D, 0.02D);
+        }
         if (--this.blinkCooldown <= 0) {
             Player target = this.level().getNearestPlayer(this, 32.0D);
             if (target != null) {
@@ -85,5 +90,12 @@ public class TranscenderBoss extends Monster {
         this.spawnAtLocation(new ItemStack(ModItems.TRANSCENDENCE_PROOF.get()));
         this.spawnAtLocation(new ItemStack(ModItems.DUAL_PARTICLE_CORE.get()));
         this.spawnAtLocation(new ItemStack(ModItems.ERA_PAGE.get(), 2));
+    }
+
+    /** 终局 BOSS 不会被摔死。 */
+    @Override
+    protected boolean causeFallDamage(float fallDistance, float multiplier,
+                                      net.minecraft.world.damagesource.DamageSource source) {
+        return false;
     }
 }

@@ -15,7 +15,9 @@ public class BlackHoleBossRenderer extends LivingEntityRenderer<BlackHoleBoss, P
             new ResourceLocation("divinebeast", "textures/entity/black_hole_boss.png");
 
     public BlackHoleBossRenderer(EntityRendererProvider.Context context) {
-        super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.7F);
+        super(context, new BossStyleModel<BlackHoleBoss>(
+                context.bakeLayer(ModelLayers.PLAYER), false, 4), 0.7F);
+        this.addLayer(new BossEyesLayer<>(this));
     }
 
     @Override
@@ -26,5 +28,11 @@ public class BlackHoleBossRenderer extends LivingEntityRenderer<BlackHoleBoss, P
     @Override
     protected void scale(BlackHoleBoss entity, PoseStack poseStack, float partialTick) {
         poseStack.scale(1.4F, 1.4F, 1.4F);
+    }
+
+    /** 终局 BOSS 自带微弱“自发光”：黑暗中也看得清模型。 */
+    @Override
+    protected int getBlockLightLevel(BlackHoleBoss entity, net.minecraft.core.BlockPos pos) {
+        return 15;
     }
 }

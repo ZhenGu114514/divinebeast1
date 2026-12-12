@@ -8,7 +8,7 @@ plugins {
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 
-version = '1.9.31'
+version = '1.9.34'
 group = 'com.divinebeast'
 archivesBaseName = 'divinebeast'
 
@@ -381,40 +381,163 @@ tasks.register('generateBatch1Assets') {
                     [parent: "divinebeast:block/" + name])
         }
 
-        // ---- 第 12 批：BOSS 专属皮肤（64×64 玩家皮肤布局，构建时绘制，不复用原版贴图）----
+        // ---- 第 20 批：BOSS 皮肤重绘（64×64 玩家皮肤布局，逐面绘制盔甲/面具/纹样）----
         def entityTexDir = new File(batch1GeneratedDir, 'assets/divinebeast/textures/entity')
         entityTexDir.mkdirs()
+        // 颜色系数：base 主色 / dark 暗部 / light 高光 / eye 目光 / glow 发光纹样 / motif 纹样编号
         def skins = [
-                ['self_boss', 0x7A8B6A, 0x3A5A2A, 0xD8FFB0],
-                ['beast_boss', 0x8A3A2A, 0x4A1A0A, 0xFFB000],
-                ['he_boss', 0xE8E8F0, 0xB0B0C8, 0x88FFFF],
-                ['pillar_god', 0x5A3A7A, 0x2A1A4A, 0xD0A0FF],
-                ['mirror_boss', 0x2A2A3A, 0x101018, 0x9B7BFF],
-                ['black_hole_boss', 0x101018, 0x3A1030, 0xB060FF],
-                ['transcender_boss', 0xB8C8D8, 0x6A7A8A, 0x88FFFF],
-                ['supreme_boss', 0xE0C060, 0x8A6A20, 0xFFF7D0]
+                ['self_boss', 0x55703A, 0x27331A, 0x86B04E, 0x46FF80, 0xC8E890, 0],
+                ['beast_boss', 0x7A2A1A, 0x2A0A06, 0xB04A2A, 0xFF7A18, 0xFFD070, 1],
+                ['he_boss', 0xE8E4D8, 0x9A9078, 0xFFFFFF, 0x60F0FF, 0xFFF0B0, 2],
+                ['pillar_god', 0x4A2E6A, 0x1E1230, 0x7A5AA8, 0xD890FF, 0xB8A0FF, 3],
+                ['mirror_boss', 0x241E34, 0x0A0810, 0x4A3A6A, 0x9B7BFF, 0xC0A8FF, 4],
+                ['black_hole_boss', 0x0A0810, 0x000000, 0x2A1030, 0xB060FF, 0xFF60C0, 5],
+                ['transcender_boss', 0xA8B8C8, 0x54606C, 0xE0F0FF, 0x66E0FF, 0xFFFFFF, 6],
+                ['supreme_boss', 0xE8C860, 0x8A6A20, 0xFFF8C8, 0xFFB030, 0xFFFFFF, 7]
         ]
+        def shadeColor = { int rgb, double f ->
+            int r = Math.min(255, Math.max(0, (int) (((rgb >> 16) & 0xFF) * f)))
+            int g2 = Math.min(255, Math.max(0, (int) (((rgb >> 8) & 0xFF) * f)))
+            int b = Math.min(255, Math.max(0, (int) ((rgb & 0xFF) * f)))
+            (r << 16) | (g2 << 8) | b
+        }
         skins.each { spec ->
             def img = newImg(64)
             def g = img.createGraphics()
             int base = (int) spec[1]
             int dark = (int) spec[2]
-            int accent = (int) spec[3]
-            g.setColor(color(base)); g.fillRect(0, 0, 64, 64)
+            int light = (int) spec[3]
+            int eye = (int) spec[4]
+            int glow = (int) spec[5]
+            int motif = (int) spec[6]
+            java.util.Random rnd = new java.util.Random(9000L + motif * 73L)
+            // 底色 + 纵向明暗渐变（上亮下暗，避免整块纯色）
+            for (int y = 0; y < 64; y++) {
+                double f = 1.10 - y / 64.0D * 0.24D
+                g.setColor(color(shadeColor(base, f)))
+                g.fillRect(0, y, 64, 1)
+            }
+            // 装甲分片缝线 + 铆钉
             g.setColor(color(dark))
-            g.fillRect(0, 16, 64, 16)
-            g.fillRect(0, 48, 64, 8)
-            // 头部正面位于 (8,8)-(15,15)
-            g.setColor(color(accent))
-            g.fillRect(9, 11, 2, 2)
-            g.fillRect(13, 11, 2, 2)
+            for (int y = 2; y < 64; y += 6) {
+                g.fillRect(0, y, 64, 1)
+            }
+            for (int x = 2; x < 64; x += 6) {
+                g.fillRect(x, 0, 1, 64)
+            }
+            g.setColor(color(light))
+            for (int x = 0; x < 64; x += 6) {
+                g.fillRect(x, 0, 1, 1)
+            }
+            // 像素噪点：让表面有材质感
+            for (int i = 0; i < 260; i++) {
+                int px = rnd.nextInt(64)
+                int py = rnd.nextInt(64)
+                int rgb = rnd.nextBoolean()
+                        ? shadeColor(light, 1.0D - rnd.nextDouble() * 0.35D)
+                        : shadeColor(dark, 0.85D + rnd.nextDouble() * 0.35D)
+                g.setColor(color(rgb))
+                g.fillRect(px, py, 1, 1)
+            }
+            // 头部正面 (8,8)-(15,15)：面具 + 发光眼
+            g.setColor(color(shadeColor(dark, 0.92D)))
+            g.fillRect(8, 8, 8, 8)
+            g.setColor(color(shadeColor(base, 0.72D)))
+            g.fillRect(8, 8, 8, 2)
+            g.setColor(color(eye))
+            g.fillRect(9, 11, 2, 1)
+            g.fillRect(13, 11, 2, 1)
+            g.setColor(color(glow))
+            g.fillRect(9, 11, 1, 1)
+            g.fillRect(13, 11, 1, 1)
+            g.setColor(color(shadeColor(dark, 0.55D)))
+            g.fillRect(10, 13, 4, 1)
+            // 头顶冠饰
+            g.setColor(color(light))
+            g.fillRect(9, 0, 6, 1)
+            g.fillRect(10, 1, 4, 1)
+            g.setColor(color(glow))
+            g.fillRect(11, 0, 2, 1)
+            // 胸口徽记 (20,20)-(27,31)
+            g.setColor(color(shadeColor(dark, 0.88D)))
+            g.fillRect(20, 20, 8, 12)
+            g.setColor(color(shadeColor(base, 0.88D)))
+            g.fillRect(21, 21, 6, 10)
+            g.setColor(color(glow))
+            switch (motif) {
+                case 0:   // 我：叶纹
+                    g.fillRect(23, 23, 2, 2); g.fillRect(24, 25, 1, 3); g.fillRect(22, 27, 1, 2); break
+                case 1:   // 兽：爪痕
+                    g.fillRect(22, 22, 1, 6); g.fillRect(24, 22, 1, 6); g.fillRect(26, 22, 1, 6); break
+                case 2:   // 祂：光环
+                    g.drawRect(22, 22, 4, 4); g.fillRect(23, 24, 2, 1); break
+                case 3:   // 三柱神：柱
+                    g.fillRect(23, 22, 2, 6); g.fillRect(21, 23, 1, 4); g.fillRect(26, 23, 1, 4); break
+                case 4:   // 镜像：棱镜
+                    g.fillRect(22, 22, 2, 6); g.fillRect(24, 22, 2, 6); g.fillRect(23, 23, 2, 4); break
+                case 5:   // 黑洞：螺旋
+                    g.fillRect(23, 22, 2, 2); g.fillRect(24, 24, 2, 1); g.fillRect(22, 26, 4, 1); break
+                case 6:   // 超脱者：星
+                    g.fillRect(23, 22, 2, 6); g.fillRect(21, 24, 6, 1); break
+                default:  // 至高神：冠
+                    g.fillRect(21, 24, 6, 2); g.fillRect(22, 22, 1, 2); g.fillRect(25, 22, 1, 2); break
+            }
+            // 腰带 + 扣饰
             g.setColor(color(dark))
-            g.fillRect(10, 14, 4, 1)
-            // 胸口徽记
-            g.setColor(color(accent)); g.fillRect(24, 22, 4, 6)
+            g.fillRect(20, 29, 8, 2)
+            g.setColor(color(glow))
+            g.fillRect(23, 29, 2, 2)
+            // 手臂 / 腿部护甲边线
+            g.setColor(color(shadeColor(light, 0.9D)))
+            g.fillRect(44, 20, 1, 12)
+            g.fillRect(48, 20, 1, 12)
+            g.fillRect(4, 20, 1, 12)
+            g.fillRect(8, 20, 1, 12)
+            g.fillRect(36, 52, 1, 12)
+            g.fillRect(40, 52, 1, 12)
+            g.fillRect(20, 52, 1, 12)
+            g.fillRect(24, 52, 1, 12)
+            // 靴子 / 护手压暗
+            g.setColor(color(shadeColor(dark, 0.8D)))
+            g.fillRect(44, 29, 4, 3)
+            g.fillRect(4, 29, 4, 3)
+            g.fillRect(36, 61, 4, 3)
+            g.fillRect(20, 61, 4, 3)
+            // 背部披风褶纹
+            g.setColor(color(shadeColor(dark, 0.9D)))
+            for (int y = 20; y < 32; y += 3) {
+                g.fillRect(32, y, 8, 1)
+            }
             g.dispose()
             savePng(img, entityTexDir, (String) spec[0])
         }
+        // 第 20 批：发光层贴图（只保留眼睛/符文亮点的像素，其余透明）→ 渲染时像自发光
+        def eyeDir = new File(batch1GeneratedDir, 'assets/divinebeast/textures/entity/eyes')
+        eyeDir.mkdirs()
+        def eyeImg = newImg(64)
+        def eg = eyeImg.createGraphics()
+        eg.setComposite(java.awt.AlphaComposite.Src)
+        eg.setColor(new java.awt.Color(0, 0, 0, 0))
+        eg.fillRect(0, 0, 64, 64)
+        eg.setComposite(java.awt.AlphaComposite.SrcOver)
+        eg.setColor(new java.awt.Color(0xFFE6FF))
+        // 头部正面双眼
+        eg.fillRect(9, 11, 2, 1)
+        eg.fillRect(13, 11, 2, 1)
+        eg.fillRect(9, 12, 1, 1)
+        eg.fillRect(14, 12, 1, 1)
+        // 额头冠饰亮点
+        eg.fillRect(11, 0, 2, 1)
+        // 胸口符文
+        eg.fillRect(23, 22, 2, 2)
+        eg.fillRect(23, 25, 2, 1)
+        // 护手/靴子边光
+        eg.fillRect(44, 20, 1, 2)
+        eg.fillRect(48, 20, 1, 2)
+        eg.fillRect(4, 20, 1, 2)
+        eg.fillRect(8, 20, 1, 2)
+        eg.dispose()
+        savePng(eyeImg, eyeDir, 'boss_glow')
 
         // ---- 第 6 批：遗迹战利品表 ----
         def lootDir = new File(batch1GeneratedDir, 'data/divinebeast/loot_tables/chests')

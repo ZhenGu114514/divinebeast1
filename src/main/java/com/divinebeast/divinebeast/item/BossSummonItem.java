@@ -61,9 +61,21 @@ public class BossSummonItem extends Item {
         if (boss == null) {
             return InteractionResultHolder.success(stack);
         }
+        // 面向玩家、站在玩家侧前方；防止召唤在高空直接坠落/摔死而"看不到模型"
         boss.moveTo(serverPlayer.getX() + 3.0D, serverPlayer.getY(), serverPlayer.getZ() + 3.0D,
-                serverPlayer.getYRot(), 0.0F);
+                serverPlayer.getYRot() + 180.0F, 0.0F);
+        boss.setPersistenceRequired();
+        boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                net.minecraft.world.effect.MobEffects.SLOW_FALLING, 30 * 20, 0, false, false, false));
         serverLevel.addFreshEntity(boss);
+        // 提示召唤成功 + 坐标，避免"召唤了但找不到"
+        serverPlayer.displayClientMessage(Component.translatable("divinebeast.summon.spawned",
+                        boss.getDisplayName(),
+                        (int) boss.getX(), (int) boss.getY(), (int) boss.getZ())
+                .withStyle(ChatFormatting.GOLD), false);
+        // 召唤特效：一圈粒子，方便定位
+        serverLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
+                boss.getX(), boss.getY() + 1.0D, boss.getZ(), 40, 1.0D, 1.5D, 1.0D, 0.05D);
         if (!serverPlayer.getAbilities().instabuild) {
             stack.shrink(1);
         }

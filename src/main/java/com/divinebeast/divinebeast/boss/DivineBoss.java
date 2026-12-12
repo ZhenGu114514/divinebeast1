@@ -369,6 +369,16 @@ public class DivineBoss extends PathfinderMob {
         if (this.level().isClientSide) {
             return;
         }
+        // 第 20 批：BOSS 周身常驻粒子，模型在场地里更显眼
+        if (this.tickCount % 5 == 0 && this.level() instanceof net.minecraft.server.level.ServerLevel auraLevel) {
+            net.minecraft.core.particles.SimpleParticleType aura = switch (this.kind()) {
+                case SELF -> net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER;
+                case BEAST -> net.minecraft.core.particles.ParticleTypes.FLAME;
+                default -> net.minecraft.core.particles.ParticleTypes.END_ROD;
+            };
+            auraLevel.sendParticles(aura, this.getX(), this.getY() + 1.0D, this.getZ(),
+                    4, 0.5D, 1.0D, 0.5D, 0.01D);
+        }
         if (!this.homeSet) {
             this.setHome(this.getX(), this.getY(), this.getZ());
         }

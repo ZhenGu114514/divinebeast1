@@ -904,5 +904,6 @@
   "tooltip.divinebeast.curio.recycle_suppressor": "Curio bonus: Armor +6, Max Health +2, each +10% more",
   "tooltip.divinebeast.curio.myth_relic": "Curio bonus: Max Health +6, Luck +2",
   "tooltip.divinebeast.curio.void_sea_bottle": "Curio bonus: Max Health +2, Knockback Resistance +10%, +10% more",
-  "tooltip.divinebeast.curio.supreme_love": "Curio bonus: Max Health +10, Armor +4, +15% more"
+  "tooltip.divinebeast.curio.supreme_love": "Curio bonus: Max Health +10, Armor +4, +15% more",
+  "divinebeast.summon.spawned": "%s has appeared at (%s, %s, %s)"
 }

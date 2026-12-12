@@ -15,7 +15,9 @@ public class SupremeBossRenderer extends LivingEntityRenderer<SupremeBoss, Playe
             new ResourceLocation("divinebeast", "textures/entity/supreme_boss.png");
 
     public SupremeBossRenderer(EntityRendererProvider.Context context) {
-        super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.8F);
+        super(context, new BossStyleModel<SupremeBoss>(
+                context.bakeLayer(ModelLayers.PLAYER), false, 1), 0.8F);
+        this.addLayer(new BossEyesLayer<>(this));
     }
 
     @Override
@@ -26,5 +28,11 @@ public class SupremeBossRenderer extends LivingEntityRenderer<SupremeBoss, Playe
     @Override
     protected void scale(SupremeBoss entity, PoseStack poseStack, float partialTick) {
         poseStack.scale(1.3F, 1.3F, 1.3F);
+    }
+
+    /** 终局 BOSS 自带微弱“自发光”：黑暗中也看得清模型。 */
+    @Override
+    protected int getBlockLightLevel(SupremeBoss entity, net.minecraft.core.BlockPos pos) {
+        return 15;
     }
 }

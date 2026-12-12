@@ -58,6 +58,11 @@ public class BlackHoleBoss extends Monster {
             return;
         }
         BossScaling.scale(this);
+        // 第 20 批：黑洞周围的紫色传送门粒子
+        if (this.tickCount % 4 == 0 && this.level() instanceof net.minecraft.server.level.ServerLevel auraLevel) {
+            auraLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.PORTAL,
+                    this.getX(), this.getY() + 1.2D, this.getZ(), 6, 0.8D, 1.2D, 0.8D, 0.03D);
+        }
         if (this.tickCount % 10 != 0) {
             return;
         }
@@ -78,5 +83,12 @@ public class BlackHoleBoss extends Monster {
         super.dropCustomDeathLoot(source, looting, recentlyHit);
         this.spawnAtLocation(new ItemStack(ModItems.SINGULARITY_CORE.get()));
         this.spawnAtLocation(new ItemStack(ModItems.ERA_PAGE.get(), 2));
+    }
+
+    /** 终局 BOSS 不会被摔死。 */
+    @Override
+    protected boolean causeFallDamage(float fallDistance, float multiplier,
+                                      net.minecraft.world.damagesource.DamageSource source) {
+        return false;
     }
 }

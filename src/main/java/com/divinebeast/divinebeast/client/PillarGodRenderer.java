@@ -15,7 +15,9 @@ public class PillarGodRenderer extends LivingEntityRenderer<PillarGod, PlayerMod
             new ResourceLocation("divinebeast", "textures/entity/pillar_god.png");
 
     public PillarGodRenderer(EntityRendererProvider.Context context) {
-        super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.7F);
+        super(context, new BossStyleModel<PillarGod>(
+                context.bakeLayer(ModelLayers.PLAYER), false, 3), 0.7F);
+        this.addLayer(new BossEyesLayer<>(this));
     }
 
     @Override

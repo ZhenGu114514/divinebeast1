@@ -108,6 +108,13 @@ public class MirrorBoss extends Monster {
             return;
         }
         BossScaling.scale(this);
+        // 第 20 批：白紫色镜像粒子
+        if (this.tickCount % 5 == 0 && this.level() instanceof net.minecraft.server.level.ServerLevel auraLevel) {
+            auraLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.WITCH,
+                    this.getX(), this.getY() + 1.2D, this.getZ(), 4, 0.5D, 1.0D, 0.5D, 0.01D);
+            auraLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
+                    this.getX(), this.getY() + 1.8D, this.getZ(), 2, 0.4D, 0.6D, 0.4D, 0.01D);
+        }
         if (!this.empowered && this.getHealth() < this.getMaxHealth() * 0.5F) {
             this.empowered = true;
             this.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 20 * 300, 1));

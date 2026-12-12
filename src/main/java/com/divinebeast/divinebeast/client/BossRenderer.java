@@ -25,7 +25,9 @@ public class BossRenderer extends LivingEntityRenderer<DivineBoss, PlayerModel<D
             new ResourceLocation("divinebeast", "textures/entity/he_boss.png");
 
     public BossRenderer(EntityRendererProvider.Context context) {
-        super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.6F);
+        super(context, new BossStyleModel<DivineBoss>(
+                context.bakeLayer(ModelLayers.PLAYER), false, 0), 0.6F);
+        this.addLayer(new BossEyesLayer<>(this));
     }
 
     @Override
@@ -45,5 +47,11 @@ public class BossRenderer extends LivingEntityRenderer<DivineBoss, PlayerModel<D
             default -> 1.3F;
         };
         poseStack.scale(scale, scale, scale);
+    }
+
+    /** 三个中立 BOSS 自带微弱“自发光”：黑暗中也看得清。 */
+    @Override
+    protected int getBlockLightLevel(DivineBoss entity, net.minecraft.core.BlockPos pos) {
+        return 15;
     }
 }
