@@ -76,6 +76,8 @@ public final class VoidSeaSystem {
                 .withStyle(ChatFormatting.LIGHT_PURPLE), false);
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.PORTAL_TRAVEL, SoundSource.PLAYERS, 0.6F, 1.4F);
+        // 第 22 批：每次进入虚界，若混沌已败而生命未败，则遇见「生命」
+        com.divinebeast.divinebeast.boss.PillarStages.onEnterVoidSea(player);
     }
 
     /** 用虚界裂隙离开虚界：回到进入前的位置。 */
@@ -148,6 +150,8 @@ public final class VoidSeaSystem {
                 .withStyle(ChatFormatting.DARK_PURPLE), false);
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.PORTAL_TRAVEL, SoundSource.PLAYERS, 0.8F, 0.7F);
+        // 第 22 批：死亡进入虚界 → 遇见「生命」
+        com.divinebeast.divinebeast.boss.PillarStages.onEnterVoidSea(player);
     }
 
     private static void onPlayerTick(TickEvent.PlayerTickEvent event) {

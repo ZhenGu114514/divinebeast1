@@ -352,6 +352,10 @@ public final class ModItems {
     public static final RegistryObject<Item> PILLAR_SUMMON = ITEMS.register("pillar_summon",
             () -> new PillarSummonItem());
 
+    /** 第 22 批：银之匙（黑曜石 + 钻石合成，召唤三柱神之二「智慧」） */
+    public static final RegistryObject<Item> SILVER_KEY = ITEMS.register("silver_key",
+            () -> new SilverKeyItem());
+
     /** 第 4 批增强：虚界裂隙（右键自由进出虚界，非死亡方式进入无负面效果） */
     public static final RegistryObject<Item> VOID_RIFT = ITEMS.register("void_rift",
             () -> new VoidRiftItem());
@@ -451,7 +455,7 @@ public final class ModItems {
             MYTH_TEAR, CHITIN, SPIRIT_CRYSTAL, SINGULARITY_CORE, TRANSCENDENCE_PROOF, ERA_PAGE,
             EMOTION_SURGE_TONIC, VOID_STILL_TONIC, REAL_AFFINITY_TONIC,
             EMOTION_RESONATOR, RECYCLE_SUPPRESSOR, MYTH_RELIC, VOID_SEA_BOTTLE, SUPREME_LOVE,
-            PILLAR_SUMMON, VOID_RIFT, TIME_CORE_ITEM, TIME_PLATFORM_ITEM, MEMORY_FILM, ERA_ALTAR_ITEM,
+            PILLAR_SUMMON, SILVER_KEY, VOID_RIFT, TIME_CORE_ITEM, TIME_PLATFORM_ITEM, MEMORY_FILM, ERA_ALTAR_ITEM,
             MYTH_OFFERING, MACHINE_OFFERING, ALIEN_OFFERING,
             BLACKHOLE_SUMMON, TRANSCENDER_SUMMON, SUPREME_SUMMON, BESTIARY, PARADISE_KEY,
             SELF_BOSS_SPAWN_EGG, BEAST_BOSS_SPAWN_EGG, HE_BOSS_SPAWN_EGG);

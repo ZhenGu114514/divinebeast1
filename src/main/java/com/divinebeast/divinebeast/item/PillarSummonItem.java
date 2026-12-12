@@ -1,8 +1,7 @@
 package com.divinebeast.divinebeast.item;
 
 import com.divinebeast.divinebeast.boss.BossArenaData;
-import com.divinebeast.divinebeast.boss.ModEntities;
-import com.divinebeast.divinebeast.boss.PillarGod;
+import com.divinebeast.divinebeast.boss.PillarStages;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -15,8 +14,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 /**
- * 三柱神祭品：三个世界的中立 boss 都被首次击败（进入交易形态）后，
- * 右键可在当前位置召唤三柱神（三阶段 BOSS）。
+ * 三柱神流程开端：三个世界的中立 boss 都被首次击败（进入交易形态）后，
+ * 右键在 100~150 格外召唤三柱神之一「混沌」。
  */
 public class PillarSummonItem extends Item {
 
@@ -36,21 +35,7 @@ public class PillarSummonItem extends Item {
                     .withStyle(ChatFormatting.RED), true);
             return InteractionResultHolder.success(stack);
         }
-        if (!serverLevel.getEntitiesOfClass(PillarGod.class,
-                serverPlayer.getBoundingBox().inflate(96.0D)).isEmpty()) {
-            serverPlayer.displayClientMessage(Component.translatable("divinebeast.pillar.summon_exists")
-                    .withStyle(ChatFormatting.RED), true);
-            return InteractionResultHolder.success(stack);
-        }
-        PillarGod god = ModEntities.PILLAR_GOD.get().create(serverLevel);
-        if (god == null) {
-            return InteractionResultHolder.success(stack);
-        }
-        god.moveTo(serverPlayer.getX() + 3.0D, serverPlayer.getY(), serverPlayer.getZ() + 3.0D,
-                serverPlayer.getYRot(), 0.0F);
-        serverLevel.addFreshEntity(god);
-        serverLevel.players().forEach(p -> p.sendSystemMessage(
-                Component.translatable("divinebeast.pillar.summon").withStyle(ChatFormatting.LIGHT_PURPLE)));
+        PillarStages.startChallenge(serverLevel, serverPlayer);
         if (!serverPlayer.getAbilities().instabuild) {
             stack.shrink(1);
         }

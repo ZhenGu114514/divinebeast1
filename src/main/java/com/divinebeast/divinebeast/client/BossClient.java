@@ -31,5 +31,10 @@ public final class BossClient {
         event.registerEntityRenderer(ModEntities.BLACK_HOLE_BOSS.get(), BlackHoleBossRenderer::new);
         event.registerEntityRenderer(ModEntities.TRANSCENDER_BOSS.get(), TranscenderBossRenderer::new);
         event.registerEntityRenderer(ModEntities.SUPREME_BOSS.get(), SupremeBossRenderer::new);
+        // 第 22 批：三柱神新流程（混沌 / 生命 / 智慧 / 创生者）
+        event.registerEntityRenderer(ModEntities.CHAOS_GOD.get(), ChaosGodRenderer::new);
+        event.registerEntityRenderer(ModEntities.LIFE_GOD.get(), LifeGodRenderer::new);
+        event.registerEntityRenderer(ModEntities.WISDOM_GOD.get(), WisdomGodRenderer::new);
+        event.registerEntityRenderer(ModEntities.CREATOR_BOSS.get(), CreatorBossRenderer::new);
     }
 }

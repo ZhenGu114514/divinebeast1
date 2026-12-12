@@ -8,7 +8,7 @@ plugins {
     id 'net.minecraftforge.gradle' version '[6.0,6.2)'
 }
 
-version = '1.9.35'
+version = '1.9.39'
 group = 'com.divinebeast'
 archivesBaseName = 'divinebeast'
 
@@ -289,7 +289,8 @@ tasks.register('generateBatch1Assets') {
                 ['transcender_summon', 0xF0F0FF, 0x88FFFF, 'star'],
                 ['supreme_summon', 0xFFF7D0, 0xFFD700, 'ring'],
                 ['bestiary', 0xC9B38A, 0xEFE4C8, 'paper'],
-                ['paradise_key', 0x9BE8A8, 0xFFF7D0, 'key']
+                ['paradise_key', 0x9BE8A8, 0xFFF7D0, 'key'],
+                ['silver_key', 0xC0C6D4, 0xF2F6FF, 'key']
         ]
         items.each { spec ->
             def name = (String) spec[0]
@@ -393,7 +394,11 @@ tasks.register('generateBatch1Assets') {
                 ['mirror_boss', 0x241E34, 0x0A0810, 0x4A3A6A, 0x9B7BFF, 0xC0A8FF, 4],
                 ['black_hole_boss', 0x0A0810, 0x000000, 0x2A1030, 0xB060FF, 0xFF60C0, 5],
                 ['transcender_boss', 0xA8B8C8, 0x54606C, 0xE0F0FF, 0x66E0FF, 0xFFFFFF, 6],
-                ['supreme_boss', 0xE8C860, 0x8A6A20, 0xFFF8C8, 0xFFB030, 0xFFFFFF, 7]
+                ['supreme_boss', 0xE8C860, 0x8A6A20, 0xFFF8C8, 0xFFB030, 0xFFFFFF, 7],
+                ['chaos_god', 0x3A1A5A, 0x140A22, 0x8A4AD0, 0xFF3AF0, 0xC060FF, 5],
+                ['life_god', 0x2E6B3A, 0x0E2A16, 0x6FBF6A, 0x7CFF9A, 0xD0FFC0, 0],
+                ['wisdom_god', 0x2A4A8A, 0x0E1A3A, 0x6A9ADF, 0x60D0FF, 0xE0F0FF, 2],
+                ['creator_boss', 0xF0E8FF, 0x8A7AB0, 0xFFFFFF, 0xFFD0FF, 0xFFFFFF, 7]
         ]
         def shadeColor = { int rgb, double f ->
             int r = Math.min(255, Math.max(0, (int) (((rgb >> 16) & 0xFF) * f)))
@@ -805,7 +810,9 @@ tasks.register('generateBatch1Assets') {
                 ['bestiary', ['minecraft:book', 'divinebeast:void_dust', 'minecraft:paper'],
                  'divinebeast:bestiary'],
                 ['paradise_key', ['divinebeast:myth_tear', 'minecraft:golden_apple',
-                                  'minecraft:end_stone'], 'divinebeast:paradise_key']
+                                  'minecraft:end_stone'], 'divinebeast:paradise_key'],
+                ['silver_key', ['minecraft:obsidian', 'minecraft:diamond',
+                                'minecraft:diamond'], 'divinebeast:silver_key']
         ]
         recipes.each { r ->
             new File(recipeDir, ((String) r[0]) + '.json').text =

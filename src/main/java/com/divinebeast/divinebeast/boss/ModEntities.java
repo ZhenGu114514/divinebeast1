@@ -78,6 +78,32 @@ public final class ModEntities {
                             .clientTrackingRange(10)
                             .build("divinebeast:supreme_boss"));
 
+    // ---- 第 22 批：三柱神新流程（混沌 → 生命 → 智慧 → 创生者）----
+    public static final RegistryObject<EntityType<ChaosGod>> CHAOS_GOD =
+            ENTITY_TYPES.register("chaos_god",
+                    () -> EntityType.Builder.of(ChaosGod::new, MobCategory.MISC)
+                            .sized(0.6F, 1.8F)
+                            .clientTrackingRange(10)
+                            .build("divinebeast:chaos_god"));
+    public static final RegistryObject<EntityType<LifeGod>> LIFE_GOD =
+            ENTITY_TYPES.register("life_god",
+                    () -> EntityType.Builder.of(LifeGod::new, MobCategory.MISC)
+                            .sized(0.7F, 2.0F)
+                            .clientTrackingRange(10)
+                            .build("divinebeast:life_god"));
+    public static final RegistryObject<EntityType<WisdomGod>> WISDOM_GOD =
+            ENTITY_TYPES.register("wisdom_god",
+                    () -> EntityType.Builder.of(WisdomGod::new, MobCategory.MISC)
+                            .sized(0.6F, 1.8F)
+                            .clientTrackingRange(10)
+                            .build("divinebeast:wisdom_god"));
+    public static final RegistryObject<EntityType<CreatorBoss>> CREATOR_BOSS =
+            ENTITY_TYPES.register("creator_boss",
+                    () -> EntityType.Builder.of(CreatorBoss::new, MobCategory.MISC)
+                            .sized(1.0F, 2.6F)
+                            .clientTrackingRange(10)
+                            .build("divinebeast:creator_boss"));
+
     private ModEntities() {
     }
 
@@ -95,5 +121,9 @@ public final class ModEntities {
         event.put(BLACK_HOLE_BOSS.get(), BlackHoleBoss.createAttributes().build());
         event.put(TRANSCENDER_BOSS.get(), TranscenderBoss.createAttributes().build());
         event.put(SUPREME_BOSS.get(), SupremeBoss.createAttributes().build());
+        event.put(CHAOS_GOD.get(), ChaosGod.createAttributes().build());
+        event.put(LIFE_GOD.get(), LifeGod.createAttributes().build());
+        event.put(WISDOM_GOD.get(), WisdomGod.createAttributes().build());
+        event.put(CREATOR_BOSS.get(), CreatorBoss.createAttributes().build());
     }
 }
