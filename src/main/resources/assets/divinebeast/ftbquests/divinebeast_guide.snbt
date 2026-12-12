@@ -1,5 +1,6 @@
 {
 	default_hide_dependency_lines: false
+	hide_quest_until_deps_complete: true
 	default_quest_shape: ""
 	filename: "divinebeast_guide"
 	group: ""

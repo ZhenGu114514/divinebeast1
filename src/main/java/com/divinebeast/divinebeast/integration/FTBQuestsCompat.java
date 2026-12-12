@@ -92,12 +92,11 @@ public final class FTBQuestsCompat {
                     return;
                 }
                 if (!lastFingerprint.isEmpty() && !lastFingerprint.equals(currentFingerprint)) {
-                    // 玩家在游戏里用 FTB 编辑器手动改过排版 → 尊重玩家排版，不覆盖
+                    // 玩家在游戏内用 FTB 编辑器手动改过章节：仍然以外置的内置章节为准（新内容/新排版必须能更新），
+                    // 覆盖前会备份旧文件，方便回退
                     LOGGER.info("[{}] 检测到玩家在游戏内编辑过任务书（{} -> {}），"
-                                    + "保留当前排版、跳过内置章节写入。",
-                            DivineBeastMod.MOD_ID, lastFingerprint, currentFingerprint);
-                    dumpLayout(target);
-                    return;
+                                    + "仍按内置章节更新（旧排版已备份为 {}）。",
+                            DivineBeastMod.MOD_ID, lastFingerprint, currentFingerprint, BACKUP_FILENAME);
                 }
                 try {
                     Files.copy(target, chaptersDir.resolve(BACKUP_FILENAME),
