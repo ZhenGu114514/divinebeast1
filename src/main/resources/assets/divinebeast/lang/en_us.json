@@ -931,8 +931,9 @@
   "item.divinebeast.recycle_suppressor.lore": "We take all emotions back into our hands.",
   "item.divinebeast.myth_relic.desc": "Worn: outside the Overworld, health and attack damage are doubled.",
   "item.divinebeast.myth_relic.lore": "We fight everywhere beyond reality, until all enemies of life are gone.",
-  "item.divinebeast.void_sea_bottle.desc": "Worn: when emotion > 900, all positive potion effects become level 30.",
+  "item.divinebeast.void_sea_bottle.desc": "Worn: when emotion > 900, all positive potion effects become level 30. Durability 8; each death-triggered Void Sea entry costs 1 durability; enchantable with Unbreaking / Mending.",
   "item.divinebeast.void_sea_bottle.lore": "The final rest of souls, that boundless ocean, overflowing beyond the screen like a tide.",
   "item.divinebeast.supreme_love.desc": "Worn: damage taken is negated; a nearby block is destroyed instead.",
-  "item.divinebeast.supreme_love.lore": "Everything in the world loves you."
+  "item.divinebeast.supreme_love.lore": "Everything in the world loves you.",
+  "divinebeast.voidsea.bottle_broken": "The Void Sea Bottle is exhausted; its last power still sends you into the Void Sea."
 }

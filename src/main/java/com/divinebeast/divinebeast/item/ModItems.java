@@ -344,7 +344,7 @@ public final class ModItems {
     public static final RegistryObject<Item> MYTH_RELIC = ITEMS.register("myth_relic",
             () -> new Item(new Item.Properties().stacksTo(1)));
     public static final RegistryObject<Item> VOID_SEA_BOTTLE = ITEMS.register("void_sea_bottle",
-            () -> new Item(new Item.Properties().stacksTo(1)));
+            () -> new VoidSeaBottleItem());
     public static final RegistryObject<Item> SUPREME_LOVE = ITEMS.register("supreme_love",
             () -> new Item(new Item.Properties().stacksTo(1)));
 

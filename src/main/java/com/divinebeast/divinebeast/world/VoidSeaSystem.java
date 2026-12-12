@@ -235,20 +235,26 @@ public final class VoidSeaSystem {
         player.setHealth(Math.max(1.0F, player.getMaxHealth() * 0.5F));
     }
 
-    /** 从背包（含副手）里消耗一瓶虚之海之瓶。 */
+    /** 从背包（含副手）里消耗 1 点虚之海之瓶的耐久；瓶子有 8 点耐久。 */
     private static boolean consumeBottle(ServerPlayer player) {
         for (ItemStack stack : player.getInventory().items) {
             if (!stack.isEmpty() && stack.is(ModItems.VOID_SEA_BOTTLE.get())) {
-                stack.shrink(1);
+                damageBottle(player, stack);
                 return true;
             }
         }
         for (ItemStack stack : player.getInventory().offhand) {
             if (!stack.isEmpty() && stack.is(ModItems.VOID_SEA_BOTTLE.get())) {
-                stack.shrink(1);
+                damageBottle(player, stack);
                 return true;
             }
         }
         return false;
+    }
+
+    private static void damageBottle(ServerPlayer player, ItemStack stack) {
+        stack.hurtAndBreak(1, player, broken -> player.displayClientMessage(
+                Component.translatable("divinebeast.voidsea.bottle_broken")
+                        .withStyle(ChatFormatting.DARK_PURPLE), false));
     }
 }

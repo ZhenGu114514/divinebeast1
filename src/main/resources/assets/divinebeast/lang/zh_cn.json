@@ -931,8 +931,9 @@
   "item.divinebeast.recycle_suppressor.lore": "我们将一切将情绪重新握回了手心。",
   "item.divinebeast.myth_relic.desc": "佩戴：不处于主世界时，生命值与攻击力翻倍。",
   "item.divinebeast.myth_relic.lore": "我们在现实以外的一切地方征战，直到一切生命之敌的消失。",
-  "item.divinebeast.void_sea_bottle.desc": "佩戴：情绪 >900 时，自身所有正面药水效果提升至 30 级。",
+  "item.divinebeast.void_sea_bottle.desc": "佩戴：情绪 >900 时，自身所有正面药水效果提升至 30 级。耐久 8 点，每次死亡进入虚界消耗 1 点耐久；可附魔耐久（经验修补）等。",
   "item.divinebeast.void_sea_bottle.lore": "那灵魂最后的归宿，那片无边无际的海洋，如同潮水般向屏外溢的。",
   "item.divinebeast.supreme_love.desc": "佩戴：受到伤害时伤害无效，改为破坏周围一格方块。",
-  "item.divinebeast.supreme_love.lore": "世间一切都爱着你。"
+  "item.divinebeast.supreme_love.lore": "世间一切都爱着你。",
+  "divinebeast.voidsea.bottle_broken": "虚之海之瓶已耗尽，最后的力量仍将你送入了虚界。"
 }
