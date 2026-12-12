@@ -1,4 +1,4 @@
-﻿package com.divinebeast.divinebeast.boss;
+package com.divinebeast.divinebeast.boss;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerBossEvent;
