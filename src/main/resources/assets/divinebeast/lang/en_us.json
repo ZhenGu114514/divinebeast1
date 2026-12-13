@@ -935,5 +935,10 @@
   "item.divinebeast.void_sea_bottle.lore": "The final rest of souls, that boundless ocean, overflowing beyond the screen like a tide.",
   "item.divinebeast.supreme_love.desc": "Worn: damage taken is negated; a nearby block is destroyed instead.",
   "item.divinebeast.supreme_love.lore": "Everything in the world loves you.",
-  "divinebeast.voidsea.bottle_broken": "The Void Sea Bottle is exhausted; its last power still sends you into the Void Sea."
+  "divinebeast.voidsea.bottle_broken": "The Void Sea Bottle is exhausted; its last power still sends you into the Void Sea.",
+  "curios.modifiers.emotion_resonator": "While wearing Emotion Resonator:",
+  "curios.modifiers.recycle_suppressor": "While wearing Recycle Suppressor:",
+  "curios.modifiers.myth_relic": "While wearing Myth Relic:",
+  "curios.modifiers.void_sea_bottle": "While wearing Void Sea Bottle:",
+  "curios.modifiers.supreme_love": "While wearing Supreme Love:"
 }

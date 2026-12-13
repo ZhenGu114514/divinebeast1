@@ -935,5 +935,10 @@
   "item.divinebeast.void_sea_bottle.lore": "那灵魂最后的归宿，那片无边无际的海洋，如同潮水般向屏外溢的。",
   "item.divinebeast.supreme_love.desc": "佩戴：受到伤害时伤害无效，改为破坏周围一格方块。",
   "item.divinebeast.supreme_love.lore": "世间一切都爱着你。",
-  "divinebeast.voidsea.bottle_broken": "虚之海之瓶已耗尽，最后的力量仍将你送入了虚界。"
+  "divinebeast.voidsea.bottle_broken": "虚之海之瓶已耗尽，最后的力量仍将你送入了虚界。",
+  "curios.modifiers.emotion_resonator": "佩戴「情绪共鸣器」时：",
+  "curios.modifiers.recycle_suppressor": "佩戴「回收抑制器」时：",
+  "curios.modifiers.myth_relic": "佩戴「神话族遗物」时：",
+  "curios.modifiers.void_sea_bottle": "佩戴「虚之海之瓶」时：",
+  "curios.modifiers.supreme_love": "佩戴「至上之爱」时："
 }
