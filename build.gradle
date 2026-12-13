@@ -80,7 +80,9 @@ tasks.register('generateBatch1Assets') {
         def effectDir = new File(batch1GeneratedDir, 'assets/divinebeast/textures/mob_effect')
         def modelDir = new File(batch1GeneratedDir, 'assets/divinebeast/models/item')
         def recipeDir = new File(batch1GeneratedDir, 'data/divinebeast/recipes')
-        [itemDir, effectDir, modelDir, recipeDir].each { it.mkdirs() }
+        // 第 28 批：5 件新饰品的槽位图标（原物品贴图的灰度放大版，32×32）
+        def slotDir = new File(batch1GeneratedDir, 'assets/divinebeast/textures/slot')
+        [itemDir, effectDir, modelDir, recipeDir, slotDir].each { it.mkdirs() }
 
         def newImg = { int size -> new java.awt.image.BufferedImage(size, size,
                 java.awt.image.BufferedImage.TYPE_INT_ARGB) }
@@ -305,6 +307,26 @@ tasks.register('generateBatch1Assets') {
             def model = [parent: 'minecraft:item/generated',
                          textures: [layer0: "divinebeast:item/" + name]]
             new File(modelDir, name + '.json').text = groovy.json.JsonOutput.toJson(model)
+            // 5 件新饰品的槽位图标：直接使用原物品贴图，放大 2 倍并灰度化
+            if (['emotion_resonator', 'recycle_suppressor', 'myth_relic',
+                 'void_sea_bottle', 'supreme_love'].contains(name)) {
+                def slotImg = newImg(32)
+                for (int sy = 0; sy < 32; sy++) {
+                    for (int sx = 0; sx < 32; sx++) {
+                        int argb = img.getRGB(sx.intdiv(2), sy.intdiv(2))
+                        int alpha = (argb >>> 24) & 0xFF
+                        if (alpha == 0) {
+                            continue
+                        }
+                        int r = (argb >> 16) & 0xFF
+                        int g2 = (argb >> 8) & 0xFF
+                        int b = argb & 0xFF
+                        int gray = (int) (0.299D * r + 0.587D * g2 + 0.114D * b)
+                        slotImg.setRGB(sx, sy, (alpha << 24) | (gray << 16) | (gray << 8) | gray)
+                    }
+                }
+                savePng(slotImg, slotDir, name)
+            }
         }
 
         // 状态效果图标（18×18）：情绪激昂=上升箭头 / 虚粒静滞=横杠 / 实粒亲和=菱形
